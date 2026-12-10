@@ -10,6 +10,7 @@
 #   nohup bash run_kt_experiments_a100.sh > kt_experiments.log 2>&1 &
 #   JOBS=R0,R1,R2 nohup bash run_kt_experiments_a100.sh > kt_experiments.log 2>&1 &     # only some jobs
 #   SPLIT=test JOBS=... bash run_kt_experiments_a100.sh                                 # stage 3 (after pick-test)
+#   STUDENTS=2 JOBS=R0,R18,R19 bash run_kt_experiments_a100.sh                          # quick test of this script
 #
 # Progress: grep -E "########|\[done\]|refused|FAILED" kt_experiments.log ; server log: kt_vllm_server.log
 # Settings: JOBS (default all), SPLIT (dev), PORT (8011), UTIL (GPU memory share, 0.92), CONCURRENCY (256).
@@ -24,10 +25,12 @@ UTIL=${UTIL:-0.92}
 CONCURRENCY=${CONCURRENCY:-256}
 JOBARG=()
 [ -n "${JOBS:-}" ] && JOBARG=(--jobs "$JOBS")
+STUD=()
+[ -n "${STUDENTS:-}" ] && STUD=(--students "$STUDENTS")   # a quick test on the first N students (folder <split>_testN)
 
 echo "=== $(date) KT experiments: split $SPLIT, jobs ${JOBS:-all} ==="
-python3 kt_experiments.py stage --split "$SPLIT" || exit 1
-if [ "$SPLIT" = dev ]; then
+python3 kt_experiments.py stage --split "$SPLIT" "${STUD[@]}" || exit 1
+if [ "$SPLIT" = dev ] && [ -z "${STUDENTS:-}" ]; then
   python3 kt_experiments.py check-base || { echo "check-base failed: R0 is not Filtered + practice; stopping"; exit 1; }
 fi
 
@@ -46,13 +49,13 @@ for i in $(seq 1 180); do
 done
 
 echo "=== $(date) all jobs ==="
-python3 kt_experiments.py run-all --split "$SPLIT" --server "http://localhost:$PORT/v1" --concurrency "$CONCURRENCY" "${JOBARG[@]}"
+python3 kt_experiments.py run-all --split "$SPLIT" --server "http://localhost:$PORT/v1" --concurrency "$CONCURRENCY" "${JOBARG[@]}" "${STUD[@]}"
 kill $SERVER 2>/dev/null; wait $SERVER 2>/dev/null
 
 echo "=== $(date) tables ==="
 if [ "$SPLIT" = dev ]; then
-  python3 kt_experiments.py evaluate --split dev --old baseline,filtered_practice
+  python3 kt_experiments.py evaluate --split dev --old baseline,filtered_practice "${STUD[@]}"
 else
-  python3 kt_experiments.py evaluate --split "$SPLIT"
+  python3 kt_experiments.py evaluate --split "$SPLIT" "${STUD[@]}"
 fi
 echo "=== $(date) done ==="
