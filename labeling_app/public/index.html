@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoundationalASSIST Practice Labeling</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- who is labeling -->
+<main id="login" class="login">
+  <div class="login-box">
+    <h1>FoundationalASSIST Practice Labeling</h1>
+    <p>You label, for each problem: the mathematical practices a student needs (in order), the top practice, and a diagnosis of each common wrong answer. Your work is saved automatically to your own file. No one else's labels are shown.</p>
+    <form id="login-form">
+      <label for="labeler">Who is labeling?</label>
+      <select id="labeler">
+        <option value="" disabled>Loading labelers…</option>
+      </select>
+      <div id="new-row" class="new-row" hidden>
+        <label for="name">New labeler's name</label>
+        <input id="name" autocomplete="off" maxlength="40" placeholder="Your name">
+      </div>
+      <button type="submit">Continue</button>
+    </form>
+    <p class="small">Pick your name to continue your work, or choose <b>New labeler</b> to start a new labeling session. Only names are listed: no one sees anyone else's labels or progress. Your labels are saved as <code><span id="file-preview">name</span>_annotations.json</code>.</p>
+    <p id="login-error" class="error" hidden></p>
+    <details id="delete-box" class="delete-box" hidden>
+      <summary>Delete a labeler's labels</summary>
+      <div class="del-row">
+        <select id="del-labeler" aria-label="Labeler whose labels to delete"></select>
+        <button type="button" id="del-ask">Delete…</button>
+      </div>
+      <div id="del-confirm" class="del-confirm" hidden>
+        <p>This deletes <b id="del-who"></b> for good: every label, the time on every problem, and the name in the list. It cannot be undone. Type the name exactly to confirm.</p>
+        <div class="del-row">
+          <input id="del-typed" autocomplete="off" aria-label="Type the name to confirm">
+          <button type="button" id="del-go" class="danger" disabled>Delete the labels</button>
+          <button type="button" id="del-cancel">Cancel</button>
+        </div>
+      </div>
+    </details>
+    <p id="del-msg" class="small" hidden></p>
+  </div>
+</main>
+
+<!-- labeling -->
+<div id="app" hidden>
+  <header class="top">
+    <div class="top-row">
+      <div class="progress-text"><b id="done-count">0</b> of <b id="total-count">0</b> done</div>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <div class="who"><span id="who"></span> · <button type="button" id="switch" class="link">switch labeler</button></div>
+    </div>
+    <div class="top-row small">
+      <span id="save-status">Not saved yet</span>
+      <span>Time on this problem: <b id="timer">0:00</b> <span id="timer-state"></span></span>
+      <a id="download" href="#">Download my file</a>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <button type="button" id="prev">← Previous</button>
+    <span id="position"></span>
+    <button type="button" id="next">Next →</button>
+    <button type="button" id="next-todo">Next unfinished</button>
+  </nav>
+
+  <article id="card" class="card"></article>
+
+  <details class="panel">
+    <summary>All problems (jump to any)</summary>
+    <p class="small"><span class="sq done"></span> done <span class="sq started"></span> started <span class="sq"></span> not started</p>
+    <div id="grid" class="grid"></div>
+  </details>
+</div>
+
+<script src="practices.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
