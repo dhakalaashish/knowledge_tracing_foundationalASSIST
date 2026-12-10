@@ -32,7 +32,9 @@ Subcommands (from Code/):
     check-base                   R0's prompts must equal Filtered + practice's (kt_filtered, practice_only)
     check-length --job R4        longest prompt in tokens vs --max-model-len
     run --job R5                 run one job (GPU); or --name X --spec S [--run-seed N] [--refs R0] [--judged KT|CSM]
-    queue --stage 0|1|all        the stage's jobs in order (finished ones resume / skip)
+    queue --stage 0|1|all        the stage's jobs in order, one vLLM process each (finished ones resume / skip)
+    run-all [--jobs R0,R5]       every job through ONE vLLM server (run_kt_experiments_a100.sh starts it): the model is
+                                 loaded once and all jobs share one queue, so the GPU stays full; results resume
     evaluate                     tables: strict KT, balanced accuracy, "says correct", CSM, parse rate, and each job
                                  against its references with 95% student-bootstrap intervals and McNemar p
                                  (--old baseline,filtered_practice adds the old runs of Results/kt_practice_main)
@@ -280,8 +282,9 @@ RUN_SEED = 1
 ORIGINAL_EXTRACT = None
 
 
-def seed_for(prompt, attempt):
-    return int(hashlib.sha1(f"{RUN_SEED}|{attempt}|{prompt}".encode("utf-8")).hexdigest()[:8], 16)
+def seed_for(prompt, attempt, run_seed=None):
+    seed = RUN_SEED if run_seed is None else run_seed
+    return int(hashlib.sha1(f"{seed}|{attempt}|{prompt}".encode("utf-8")).hexdigest()[:8], 16)
 
 
 def structured(schema):
@@ -381,22 +384,7 @@ def two_stage_worker():
     if os.path.exists(a.output):
         done = {json.loads(line)["prediction_id"] for line in B.iter_lines(a.output)}
     print(f"Total predictions to make: {len(ref)}; already done: {len(done)}")
-
-    def said(r):
-        try:
-            return int(float(r.get("predicted_question_level")))
-        except (TypeError, ValueError):
-            return None
-
-    with open(a.output, "a", encoding="utf-8") as f:   # stage 1 only: 'correct' (answer = the key) or unparsed
-        for pid, r in ref.items():
-            if pid in done or said(r) == 0:
-                continue
-            out = {**r, "stage": 1}
-            if said(r) == 1:
-                out["predicted_student_answer"] = B.correct_answer_from_prompt(r.get("prompt") or "") or r.get("correct_answer")
-            f.write(json.dumps(out, default=native) + "\n")
-    need = {pid for pid, r in ref.items() if pid not in done and said(r) == 0}
+    need = two_stage_first(ref, done, a.output)
     kt = B.import_kt_base()
     KV.install_variant(kt, a.data_dir, KV.parse_spec(a.spec))
     metas = [m for m in iter_meta(kt, a.data_dir, None, kt.BASE_SYSTEM_PROMPT) if m["prediction_id"] in need]
@@ -421,13 +409,35 @@ def two_stage_worker():
         texts = generate_guided(llm, [m["prompt"] for m in batch], SCHEMA_STAGE2, valid_answer)
         with open(a.output, "a", encoding="utf-8") as f:
             for m, t in zip(batch, texts):
-                r = ref[m["prediction_id"]]
-                d = parse_prediction(t) if valid_answer(t) else None
-                f.write(json.dumps({**r, "stage": 2, "prompt": m["prompt"], "stage1_response": r.get("full_response"),
-                                    "full_response": t, "predicted_question_level": 0,
-                                    "predicted_student_answer": d.get("student_answer") if d else None},
-                                   default=native) + "\n")
+                f.write(json.dumps(two_stage_record(ref[m["prediction_id"]], m, t), default=native) + "\n")
     print("All batches processed successfully!")
+
+
+def said_of(r):
+    try:
+        return int(float(r.get("predicted_question_level")))
+    except (TypeError, ValueError):
+        return None
+
+
+def two_stage_first(ref, done, output):
+    """R18's records that need no second prompt (the base said 'correct': the answer is the key; or it did not
+    parse); returns the prediction ids that need the second prompt (the base said 'incorrect')."""
+    with open(output, "a", encoding="utf-8") as f:
+        for pid, r in ref.items():
+            if pid in done or said_of(r) == 0:
+                continue
+            out = {**r, "stage": 1}
+            if said_of(r) == 1:
+                out["predicted_student_answer"] = B.correct_answer_from_prompt(r.get("prompt") or "") or r.get("correct_answer")
+            f.write(json.dumps(out, default=native) + "\n")
+    return {pid for pid, r in ref.items() if pid not in done and said_of(r) == 0}
+
+
+def two_stage_record(r, m, text):
+    d = parse_prediction(text) if valid_answer(text) else None
+    return {**r, "stage": 2, "prompt": m["prompt"], "stage1_response": r.get("full_response"), "full_response": text,
+            "predicted_question_level": 0, "predicted_student_answer": d.get("student_answer") if d else None}
 
 
 # ---------------------------------------------------------------------------------------------- running
@@ -494,6 +504,134 @@ def cmd_queue(args):
             print(f"!!!!!!!! {name} FAILED: {type(e).__name__}: {e}", flush=True)
             failed.append(name)
     print(f"\nQueue done; failed: {', '.join(failed) or 'none'}")
+
+
+# ---------------------------------------------------------------------------------------------- run-all (one server)
+
+def prediction_record(m, text):
+    """As kt_inference_base.process_batch: the metadata, the parsed prediction and the response."""
+    d = parse_prediction(text) if valid_prediction(text) else None
+    return {**m, "predicted_skill_level": d.get("skill_level") if d else None,
+            "predicted_question_level": d.get("question_level") if d else None,
+            "predicted_student_answer": d.get("student_answer") if d else None, "full_response": text}
+
+
+def done_ids(path):
+    return {json.loads(line)["prediction_id"] for line in B.iter_lines(path)} if os.path.exists(path) else set()
+
+
+def cmd_run_all(args):
+    """Every job through ONE vLLM server (run_kt_experiments_a100.sh starts it): the model is loaded once and every
+    job's prompts share one queue, so the server is always full: as soon as one request finishes, the next starts
+    (up to --concurrency in flight). Jobs are queued in order, so they also finish roughly in order; R18 waits for R0.
+    Each result is written the moment it arrives, to the job's own file, so stopping and starting again resumes."""
+    import asyncio
+    import time
+    global ORIGINAL_EXTRACT
+    cmd_stage(args)
+    ORIGINAL_EXTRACT = fresh_kt().extract_json_prediction
+    import qwen3next80b_awq_instruct_vllm as M
+    gen = dict(M.MODEL_CONFIG["gen_configs"])
+    names = [j.strip() for j in args.jobs.split(",")] if args.jobs else list(JOBS)
+    unknown = [n for n in names if n not in JOBS]
+    if unknown:
+        raise SystemExit(f"unknown jobs: {', '.join(unknown)}")
+
+    async def main():
+        from openai import AsyncOpenAI, BadRequestError
+        client = AsyncOpenAI(base_url=args.server, api_key="EMPTY", timeout=6 * 3600, max_retries=0)
+        model = (await client.models.list()).data[0].id
+        print(f"Server {args.server}: {model}; up to {args.concurrency} requests in flight")
+        sem = asyncio.Semaphore(args.concurrency)
+        guided = {"key": "structured_outputs"}
+        stats = {"sent": 0, "failed": 0, "retried": 0}
+        tasks = {}
+
+        async def complete(prompt, schema, seed):
+            for tries in range(8):
+                extra = {"top_k": gen["top_k"], "min_p": gen["min_p"], "repetition_penalty": gen["repetition_penalty"],
+                         **({"structured_outputs": {"json": schema}} if guided["key"] == "structured_outputs"
+                            else {"guided_json": schema})}
+                try:
+                    r = await client.completions.create(model=model, prompt=prompt, temperature=gen["temperature"],
+                                                        top_p=gen["top_p"], max_tokens=gen["max_tokens"], seed=seed,
+                                                        extra_body=extra)
+                    return r.choices[0].text.strip()
+                except BadRequestError as e:
+                    if guided["key"] == "structured_outputs" and "structured_outputs" in str(e):
+                        guided["key"] = "guided_json"
+                        print("server does not take structured_outputs: using guided_json")
+                        continue
+                    print(f"  request refused: {str(e)[:300]}")
+                    return None
+                except Exception as e:   # connection trouble, timeouts: wait and try again
+                    print(f"  request error ({type(e).__name__}: {str(e)[:120]}); retrying")
+                    await asyncio.sleep(min(120, 5 * 2 ** tries))
+            return None
+
+        async def one(name, seed, m, out, schema, valid, record):
+            async with sem:
+                text = None
+                for attempt in range(RETRIES + 1):
+                    stats["sent"] += 1
+                    stats["retried"] += attempt > 0
+                    text = await complete(m["prompt"], schema, seed_for(m["prompt"], attempt, seed))
+                    if text is None or valid(text):
+                        break
+            if text is None:          # refused or unreachable: not written, so the next start tries again
+                stats["failed"] += 1
+                return
+            with open(out, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record(m, text), default=native) + "\n")
+
+        async def report(name, start, n):
+            await asyncio.gather(*tasks[name])
+            out = result_path(args, name)
+            recs = [json.loads(line) for line in B.iter_lines(out)] if os.path.exists(out) else []
+            ok = sum(1 for r in recs if r.get("predicted_question_level") is not None)
+            hours = (time.time() - start) / 3600
+            print(f"[done] {name}: {n:,} sent this start, {len(recs):,} in the file, {ok / max(len(recs), 1):.1%} parsed, "
+                  f"{hours:.1f} h since queued", flush=True)
+            path = os.path.join(args.out_dir, "timings.json")
+            timings = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+            timings.setdefault(name, []).append({"mode": "run-all", "prompts": n, "hours_since_queued": round(hours, 2),
+                                                 "finished": time.strftime("%Y-%m-%d %H:%M:%S")})
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(timings, f, indent=2)
+
+        reporters = []
+        for name in names:
+            spec, seed, refs, judged, kind, _stage, what = JOBS[name]
+            write_sidecar(args, name, spec, seed, refs, judged, kind, what)
+            out = result_path(args, name)
+            done = done_ids(out)
+            print(f"\n######## {name}: {what} ({spec}); {len(done):,} already done ########", flush=True)
+            if kind == "irt_alone":
+                await asyncio.to_thread(run_irt_alone, args, spec, out)
+                continue
+            if kind == "two_stage":
+                if TWO_STAGE_BASE in tasks:
+                    await asyncio.gather(*tasks[TWO_STAGE_BASE])
+                ref_path = result_path(args, TWO_STAGE_BASE)
+                if not os.path.exists(ref_path):
+                    print(f"!!!!!!!! {name} skipped: {TWO_STAGE_BASE} has no results yet")
+                    continue
+                ref = {r["prediction_id"]: r for r in map(json.loads, B.iter_lines(ref_path))}
+                need = await asyncio.to_thread(two_stage_first, ref, done, out)
+                metas = [m for m in await asyncio.to_thread(lambda: list(job_metas(args, spec))) if m["prediction_id"] in need]
+                record = (lambda ref: lambda m, t: two_stage_record(ref[m["prediction_id"]], m, t))(ref)
+                schema, valid = SCHEMA_STAGE2, valid_answer
+            else:
+                metas = [m for m in await asyncio.to_thread(lambda: list(job_metas(args, spec))) if m["prediction_id"] not in done]
+                record, schema, valid = prediction_record, SCHEMA, valid_prediction
+            print(f"{name}: {len(metas):,} prompts queued", flush=True)
+            tasks[name] = [asyncio.create_task(one(name, seed, m, out, schema, valid, record)) for m in metas]
+            reporters.append(asyncio.create_task(report(name, time.time(), len(metas))))
+        await asyncio.gather(*reporters)
+        print(f"\nAll jobs done: {stats['sent']:,} requests ({stats['retried']:,} retries), {stats['failed']:,} not "
+              f"answered (start again to retry them)")
+
+    asyncio.run(main())
 
 
 def cmd_slim(args):
@@ -663,7 +801,7 @@ def cmd_evaluate(args):
 
 COMMANDS = {"list": cmd_list, "stage": cmd_stage, "pick-test": cmd_pick_test, "show-prompt": cmd_show_prompt,
             "check-base": cmd_check_base, "check-length": cmd_check_length, "run": cmd_run, "queue": cmd_queue,
-            "evaluate": cmd_evaluate, "slim": cmd_slim}
+            "evaluate": cmd_evaluate, "slim": cmd_slim, "run-all": cmd_run_all}
 
 
 def parse_args(argv=None):
@@ -678,6 +816,9 @@ def parse_args(argv=None):
     ap.add_argument("--judged", choices=["KT", "CSM"], default="KT")
     ap.add_argument("--stage", choices=["0", "1", "all"], default="all")
     ap.add_argument("--which", choices=["first", "longest"], default="first")
+    ap.add_argument("--jobs", default=None, help="run-all: these jobs, comma-separated (default: R0 ... R19)")
+    ap.add_argument("--server", default="http://localhost:8011/v1", help="run-all: the vLLM server")
+    ap.add_argument("--concurrency", type=int, default=256, help="run-all: requests in flight")
     ap.add_argument("--old", default=None, help="evaluate: also these runs of Results/kt_practice_main")
     ap.add_argument("--students", type=int, default=0, help="test run on the first N students (folder <split>_testN)")
     ap.add_argument("--num-gpus", type=int, default=1)
