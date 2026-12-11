@@ -18,6 +18,10 @@ each a small change to the base, Filtered + practice (kt_filtered.py, practice_o
                        practices of another problem (a fixed derangement), the control
     diagnoses=full     full | kind      kind: each answer analysis cut to its kind (correct / after help / uncommon /
                                         common), no failed step and no reconstruction
+    problem=text       text | none      none: no problem text, options, correct answer or student's answer text, so
+                                        each problem is only its type, hint/answer flags and the other fields of the
+                                        spec; student_answer is asked as "" (KT only). With practices=why or
+                                        diagnoses=full (R24, R25) the reasons and diagnoses can still quote the problem
     difficulty=0       1: every problem gets "Difficulty: X% of other students answered it right ..." (non-paper students)
     profile=0          1: the Student Profile table (kt_student_profile.py) before the problems
     irt=0              1: every problem gets "Chance this student is right: p" (2PL from Code/tools/fit_irt.js, the
@@ -55,7 +59,8 @@ MIN_LOOKUP_STUDENTS = 3
 # ---------------------------------------------------------------------------------------------- the spec
 
 CHOICES = {"history": ("selected", "random", "all", "skill"), "names": ("real", "undefined", "ids"),
-           "practices": ("why", "names", "top", "none", "shuffled"), "diagnoses": ("full", "kind")}
+           "practices": ("why", "names", "top", "none", "shuffled"), "diagnoses": ("full", "kind"),
+           "problem": ("text", "none")}
 FLAGS = ("difficulty", "profile", "irt", "lookup", "paper", "stage2", "irt_alone")
 
 
@@ -65,6 +70,7 @@ class Variant:
     names: str = "real"
     practices: str = "why"
     diagnoses: str = "full"
+    problem: str = "text"
     difficulty: int = 0
     profile: int = 0
     irt: int = 0
@@ -106,6 +112,9 @@ def parse_spec(spec):
         raise SystemExit("paper=1 only combines with names=real|undefined")
     if v.stage2 and not v.lookup:
         raise SystemExit("stage2=1 needs lookup=1 (the two-stage job uses R17's prompt)")
+    if v.problem == "none" and (v.paper or v.lookup):
+        # practices=why and diagnoses=full are allowed (R24, R25), though the reasons and diagnoses can quote the problem
+        raise SystemExit("problem=none does not combine with paper=1 or lookup=1")
     return v
 
 
@@ -150,6 +159,10 @@ IRT_SECTION = ("\n\n---\n\nItem Response Theory (IRT):\n\n"
                "Every problem also has the chance that this student answers it right, from a two-parameter IRT model "
                "fitted to other students (not this student), with this student's ability estimated from their answers "
                "before that problem.")
+NO_TEXT_SECTION = ("\n\n---\n\nNo Problem Text:\n\n"
+                   "The problems are shown without their text, answer options, correct answers and the student's answer "
+                   "text: each one is described only by the information listed with it. Predict skill_level and "
+                   "question_level; give student_answer as an empty string.")
 STAGE2_LINE = "This student answered this problem incorrectly. Predict only student_answer: the answer this student gave."
 
 
@@ -190,6 +203,8 @@ def system_section(v):
         out += IRT_SECTION
     if v.lookup:
         out += WL.LOOKUP_SECTION
+    if v.problem == "none":
+        out += NO_TEXT_SECTION
     return out
 
 
@@ -213,7 +228,8 @@ def user_intro(v):
            "all": "Every previous problem of this student"}[v.history]
     if v.history == "selected" and v.practices == "none":
         who = "Selected previous problems of this student (matched to the new problem, and every problem of the current session)"
-    parts = ["Timestamp, Problem, Problem Type, Options, Correct Answer, Student's First Answer, UsedHint, SawAnswer, Skill"]
+    parts = ["Timestamp, Problem, Problem Type, Options, Correct Answer, Student's First Answer, UsedHint, SawAnswer, Skill"
+             if v.problem == "text" else "Timestamp, Problem Type, UsedHint, SawAnswer, Skill"]
     prac = {"why": "the practices it requires (with the reason for each) and its top practice",
             "shuffled": "the practices it requires (with the reason for each) and its top practice",
             "names": "the practices it requires and its top practice", "top": "its top practice", "none": None}[v.practices]
@@ -223,7 +239,8 @@ def user_intro(v):
     new_items = ["its skill"] + ({"why": ["the practices it requires"], "shuffled": ["the practices it requires"],
                                   "names": ["the practices it requires"], "top": ["its top practice"], "none": []}[v.practices])
     new_items += extras + (["its common wrong answers"] if v.lookup else [])
-    new = f"    - The new problem (with optional answer choices), {_and(new_items)}.\n"
+    new = (f"    - The new problem (with optional answer choices), {_and(new_items)}.\n" if v.problem == "text"
+           else f"    - The new problem's type, {_and(new_items)} (no problem text).\n")
     return (_INTRO.replace("@@PROFILE@@", KF._PROFILE_LINE if v.profile else "")
             .replace("@@PAST@@", past).replace("@@NEW@@", new))
 
@@ -484,13 +501,16 @@ def choose(d, v, records, n, target, target_time):
 
 def item_text(d, v, h, rec, why, chance):
     pid = int(rec["problem_id"])
+    text = v.problem == "text"
     s = f"Timestamp: {h['timestamp']}\n"
-    s += f"Problem: {h['problem_text']}\n"
+    if text:
+        s += f"Problem: {h['problem_text']}\n"
     s += f"Problem Type: {h['problem_type']}\n"
-    if h.get("answer_options_formatted"):
+    if text and h.get("answer_options_formatted"):
         s += f"Options:\n{h['answer_options_formatted']}\n"
-    s += f"Correct Answer: {h['correct_answer']}\n"
-    s += f"Student's First Answer: {h['student_answer']}\n"
+    if text:
+        s += f"Correct Answer: {h['correct_answer']}\n"
+        s += f"Student's First Answer: {h['student_answer']}\n"
     s += f"UsedHint: {h['used_hint']}\n"
     s += f"SawAnswer: {h['saw_answer']}\n"
     s += f"Skill: {d.skill_text(pid)}\n"
@@ -527,12 +547,15 @@ def build_prompt(d, v, profile, ability, history, records, new_problem, target, 
     for i in sorted(picks):
         p += item_text(d, v, history[i], records[i], picks[i], ability.chance(int(records[i]["problem_id"]), i) if v.irt else None)
     p += "**New Problem to Predict:**\n\n"
+    text = v.problem == "text"
     p += f"Timestamp: {new_problem['timestamp']}\n"
-    p += f"Problem: {new_problem['problem_text']}\n"
+    if text:
+        p += f"Problem: {new_problem['problem_text']}\n"
     p += f"Problem Type: {new_problem['problem_type']}\n"
-    if new_problem.get("answer_options_formatted"):
+    if text and new_problem.get("answer_options_formatted"):
         p += f"Answer Options:\n{new_problem['answer_options_formatted']}\n"
-    p += f"Correct Answer: {new_problem['correct_answer']}\n"
+    if text:
+        p += f"Correct Answer: {new_problem['correct_answer']}\n"
     p += f"Skill: {d.skill_text(pid)}\n"
     req = d.required(pid)
     if req:

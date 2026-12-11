@@ -19,7 +19,11 @@ Jobs (slides 66-70; the reference is what the job is compared with):
     R17 + lookup (lists from the non-paper students)                   R18 two-stage: R0's KT, then R17's prompt
                                                                            + "answered incorrectly" for the answer
     R19 IRT alone (no LLM, CPU)
-    Stage 2/3: any spec (kt_variants.py) as a named job: run --name R20 --spec "difficulty=1,irt=1" --refs R0
+    No problem text (KT only; R20-R23: practice names without reasons, diagnoses cut to their kind):
+    R20 skills only             R21 practices only                     R22 skills + practices
+    R23 neither (the floor: answer history only)
+    R24 practice ordering + reasons                                    R25 ordering + reasons + full diagnoses
+    Stage 2/3: any spec (kt_variants.py) as a named job: run --name R26 --spec "difficulty=1,irt=1" --refs R0
 
 Students: dev = the current 100 (Results/kt_practice_main/user_ids.txt, pick-users seed 2026); test = students
 101-490 of the same nested order (pick-test). Folders: Results/kt_experiments/<split>/.
@@ -93,6 +97,19 @@ JOBS = {
     "R17": ("lookup=1", 1, ["R0"], "CSM", "llm", 1, "+ lookup (non-paper lists)"),
     "R18": ("lookup=1,stage2=1", 1, ["R17", "R0"], "CSM", "two_stage", 1, "Two-stage: R0's KT, then R17 + incorrect"),
     "R19": ("irt_alone=1", 1, ["R0"], "KT", "irt_alone", 1, "IRT alone (no LLM)"),
+    # no problem text (KT only): each problem is its type, hint flags, skill and/or practice names, and answer kind
+    "R20": ("problem=none,practices=none,diagnoses=kind", 1, ["R23", "R11"], "KT", "llm", 1,
+            "No problem text: skills only"),
+    "R21": ("problem=none,names=undefined,practices=names,diagnoses=kind", 1, ["R23", "R10"], "KT", "llm", 1,
+            "No problem text: practices only"),
+    "R22": ("problem=none,practices=names,diagnoses=kind", 1, ["R20", "R21", "R10"], "KT", "llm", 1,
+            "No problem text: skills + practices"),
+    "R23": ("problem=none,names=undefined,practices=none,diagnoses=kind", 1, ["R0"], "KT", "llm", 1,
+            "No problem text, no skills, no practices (floor)"),
+    "R24": ("problem=none,names=undefined,practices=why,diagnoses=kind", 1, ["R21"], "KT", "llm", 1,
+            "No problem text: practice ordering + reasons"),
+    "R25": ("problem=none,names=undefined,practices=why,diagnoses=full", 1, ["R24", "R5"], "KT", "llm", 1,
+            "No problem text: ordering + reasons + diagnoses"),
 }
 TWO_STAGE_BASE = "R0"
 
@@ -775,7 +792,8 @@ def pc(x):
     return "N/A" if x is None else f"{100 * x:.1f}%"
 
 
-NOT_BEST = {"R1": "R0 again", "R2": "the baseline", "R8": "a control"}
+NOT_BEST = {"R1": "R0 again", "R2": "the baseline", "R8": "a control",
+            **{n: "no problem text (KT only)" for n in ("R20", "R21", "R22", "R23", "R24", "R25")}}
 
 
 def cmd_best(args):
