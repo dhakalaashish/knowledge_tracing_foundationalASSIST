@@ -738,6 +738,44 @@ def run_metrics(recs):
             "fill": t3.get(B.FILL_IN, {}).get("cog_acc")}
 
 
+def _level(x, key):
+    try:
+        return int(float(x.get(key)))
+    except (TypeError, ValueError):
+        return None
+
+
+def kt_score(x, with_skill=False):
+    """The score AUC ranks by. A job that has a chance (R19: irt_chance) uses it. Otherwise question_level (0/1), and
+    with_skill adds skill_level / 2, so the ranking is: correct + mastered > correct > incorrect + mastered > incorrect.
+    An unparsed prediction gets the middle (0.5; 0.75 with skill): it carries no information."""
+    p = x.get("irt_chance")
+    if p is not None:
+        return float(p)
+    q = _level(x, "predicted_question_level")
+    if not with_skill:
+        return 0.5 if q is None else q
+    s = _level(x, "predicted_skill_level")
+    return 0.75 if q is None else q + (0.25 if s is None else s / 2)
+
+
+def auc(recs, score=kt_score):
+    """ROC AUC (Mann-Whitney): the chance that a random right answer (pooled over all students) scores above a
+    random wrong one, ties counted half. With 0/1 scores and nothing unparsed this equals balanced accuracy."""
+    from collections import Counter
+    pos, neg = Counter(), Counter()
+    for x in recs:
+        (pos if int(float(x["actual_score"])) == 1 else neg)[score(x)] += 1
+    n_pos, n_neg = sum(pos.values()), sum(neg.values())
+    if not n_pos or not n_neg:
+        return None
+    below = total = 0.0
+    for v in sorted(set(pos) | set(neg)):
+        total += pos[v] * (below + neg[v] / 2)
+        below += neg[v]
+    return total / (n_pos * n_neg)
+
+
 def compare(ra, rb, iters=2000):
     """b - a on the predictions both have: strict KT, balanced accuracy and CSM on truly wrong answers, each with a
     95% interval from resampling students; McNemar p on strict KT (unparsed = wrong)."""
@@ -792,6 +830,10 @@ def pc(x):
     return "N/A" if x is None else f"{100 * x:.1f}%"
 
 
+def auc3(x):
+    return "N/A" if x is None else f"{x:.3f}"
+
+
 NOT_BEST = {"R1": "R0 again", "R2": "the baseline", "R8": "a control",
             **{n: "no problem text (KT only)" for n in ("R20", "R21", "R22", "R23", "R24", "R25")}}
 
@@ -819,7 +861,7 @@ def paper_tables(runs, meta):
     """The paper's Table 2 and Table 3 (B.kt_table2 / B.kt_table3, the paper's scoring), every run as a row below the
     paper's published Qwen3-Next-80B-Instruct (its 500 students; the user keeps only that model). Table 2 adds the parse rate and strict KT accuracy."""
     cols = (B.MC_SELECT_1, B.MC_SELECT_ALL, B.FILL_IN)
-    t2rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals), "", ""] for n, vals in B.PAPER_TABLE2.items() if "Inst" in n]
+    t2rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals), "", "", "", ""] for n, vals in B.PAPER_TABLE2.items() if "Inst" in n]
     t3rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals)] for n, vals in B.PAPER_TABLE3.items() if "Instruct" in n]
     first = None
     for name, recs in runs.items():
@@ -827,7 +869,8 @@ def paper_tables(runs, meta):
         label = f"{name}: {meta[name]['what']}"
         t2rows.append([label, pc(t2["fkt_acc"]), pc(t2["correct"]["fkt_acc"]), pc(t2["correct"]["cog_acc"]),
                        pc(t2["incorrect"]["fkt_acc"]), pc(t2["incorrect"]["cog_acc"]), pc(t2["parse_rate"]),
-                       pc(sum(map(hit, recs)) / len(recs))])
+                       pc(sum(map(hit, recs)) / len(recs)), auc3(auc(recs)),
+                       auc3(auc(recs, lambda x: kt_score(x, with_skill=True)))])
         t3rows.append([label, *(pc(t3[c]["cog_acc"]) if c in t3 else "N/A" for c in cols)])
         first = first or t3
     if first:
@@ -836,9 +879,12 @@ def paper_tables(runs, meta):
     return ["\n## Table 2. Knowledge tracing accuracy, by whether the student was correct\n",
             "As the paper's Table 2: FKT Acc. leaves out unparsed predictions; the Correct and Incorrect columns count "
             "them as wrong; Cog. Acc. on Incorrect uses truly wrong answers only. Strict FKT Acc. counts unparsed as "
-            "wrong. The first row is the paper's published Qwen3-Next-80B-Instruct on its 500 students; the jobs are on these students.\n",
+            "wrong. The first row is the paper's published Qwen3-Next-80B-Instruct on its 500 students; the jobs are on these students. "
+            "AUC ranks by the predicted question level (0/1; unparsed = 0.5), so when everything parsed it equals the "
+            "average of the Correct and Incorrect FKT columns (balanced accuracy); R19 ranks by its IRT chance, a real probability. AUC (+ skill) breaks the ties with "
+            "the predicted skill level: correct + mastered > correct > incorrect + mastered > incorrect.\n",
             B.markdown_table(["Model", "FKT Acc.", "Correct: FKT Acc.", "Correct: Cog. Acc.", "Incorrect: FKT Acc.",
-                              "Incorrect: Cog. Acc.", "Parsed", "Strict FKT Acc."], t2rows),
+                              "Incorrect: Cog. Acc.", "Parsed", "Strict FKT Acc.", "AUC", "AUC (+ skill)"], t2rows),
             "\n## Table 3. Cognitive accuracy on incorrect answers, by problem type\n",
             f"As the paper's Table 3: exact match, on answers that differ from the key (wrong answers: {n3}).\n",
             B.markdown_table(["Model", "MC (select 1)", "MC (select all)", "Fill-in-blank"], t3rows)]
