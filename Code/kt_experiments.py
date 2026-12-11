@@ -33,11 +33,13 @@ Subcommands (from Code/):
     check-length --job R4        longest prompt in tokens vs --max-model-len
     run --job R5                 run one job (GPU); or --name X --spec S [--run-seed N] [--refs R0] [--judged KT|CSM]
     queue --stage 0|1|all        the stage's jobs in order, one vLLM process each (finished ones resume / skip)
+    run-all --model qwen4_35b    the same jobs on another LLM (run_kt_qwen4_a100.sh), in Results/kt_experiments/<split>_<model>/
     run-all [--jobs R0,R5]       every job through ONE vLLM server (run_kt_experiments_a100.sh starts it): the model is
                                  loaded once and all jobs share one queue, so the GPU stays full; results resume
     evaluate                     tables: strict KT, balanced accuracy, "says correct", CSM, parse rate, and each job
                                  against its references with 95% student-bootstrap intervals and McNemar p
                                  (--old baseline,filtered_practice adds the old runs of Results/kt_practice_main)
+    best                         the finished job with the highest strict KT accuracy
     slim --job R0                a copy without prompts and responses (<name>..._slim.jsonl.gz) to commit
 
 Usage on the A100 (see run_kt_experiments_a100.sh):
@@ -94,6 +96,20 @@ JOBS = {
 }
 TWO_STAGE_BASE = "R0"
 
+# --model (run-all, evaluate, slim): the LLM. The first is the one every job was designed for; any other writes to its
+# own folder, Results/kt_experiments/<split>_<model>/, with the same students, predictions and prompt text, sent as
+# one chat message (a chat model needs its chat template). With thinking on, the model thinks freely first and only
+# the final answer is forced into JSON, so the JSON has no "reasoning" field. Sampling: the model card's settings.
+DEFAULT_MODEL = "qwen3next80b_awq"
+_THINK = {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "max_tokens": 32768, "repetition_penalty": 1.0}
+MODELS = {
+    DEFAULT_MODEL: None,
+    "qwen4_35b": {"gen": _THINK, "thinking": True, "template": {"reasoning_effort": "high"}},
+    "qwen4_35b_low": {"gen": _THINK, "thinking": True, "template": {"reasoning_effort": "low"}},
+    "qwen4_35b_nothink": {"gen": {**_THINK, "temperature": 0.7, "top_p": 0.8, "presence_penalty": 1.5},
+                          "thinking": False, "template": {"enable_thinking": False}},
+}
+
 
 def native(o):
     """json.dumps default: numpy scalars as Python values."""
@@ -110,6 +126,12 @@ SCHEMA = {"type": "object",
 SCHEMA_STAGE2 = {"type": "object",
                  "properties": {"reasoning": {"type": "string"}, "student_answer": {"type": "string"}},
                  "required": ["reasoning", "student_answer"], "additionalProperties": False}
+
+
+def without_reasoning(schema):
+    """For a thinking model: its thinking comes before the JSON, so the JSON needs no reasoning field."""
+    return {**schema, "properties": {k: v for k, v in schema["properties"].items() if k != "reasoning"},
+            "required": [k for k in schema["required"] if k != "reasoning"]}
 
 
 # ---------------------------------------------------------------------------------------------- jobs and folders
@@ -134,13 +156,13 @@ def job_of(args):
 
 
 def result_path(args, name):
-    return os.path.join(args.out_dir, f"{name}_qwen3next80b_awq_bin{B.BIN_SIZE}_hist{B.MIN_HISTORY}.jsonl")
+    return os.path.join(args.out_dir, f"{name}_{args.model}_bin{B.BIN_SIZE}_hist{B.MIN_HISTORY}.jsonl")
 
 
 def write_sidecar(args, name, spec, seed, refs, judged, kind, what):
     with open(os.path.join(args.out_dir, f"{name}.job.json"), "w", encoding="utf-8") as f:
         json.dump({"name": name, "spec": spec, "variant": KV.parse_spec(spec).spec(), "run_seed": seed, "refs": refs,
-                   "judged": judged, "kind": kind, "what": what}, f, indent=1)
+                   "judged": judged, "kind": kind, "what": what, "model": args.model}, f, indent=1)
 
 
 def ensure_users(args):
@@ -447,6 +469,8 @@ def b_cmd_args(args):
 
 
 def run_job(args, name, spec, seed, refs, judged, kind, what):
+    if args.model != DEFAULT_MODEL:
+        raise SystemExit(f"--model {args.model} works with run-all only (run_kt_qwen4_a100.sh)")
     cmd_stage(args)
     write_sidecar(args, name, spec, seed, refs, judged, kind, what)
     out = result_path(args, name)
@@ -531,7 +555,8 @@ def cmd_run_all(args):
     cmd_stage(args)
     ORIGINAL_EXTRACT = fresh_kt().extract_json_prediction
     import qwen3next80b_awq_instruct_vllm as M
-    gen = dict(M.MODEL_CONFIG["gen_configs"])
+    cfg = MODELS[args.model]          # None: the 80B, raw prompts as in every earlier run
+    gen = dict(cfg["gen"] if cfg else M.MODEL_CONFIG["gen_configs"])
     names = [j.strip() for j in args.jobs.split(",")] if args.jobs else list(JOBS)
     unknown = [n for n in names if n not in JOBS]
     if unknown:
@@ -547,42 +572,59 @@ def cmd_run_all(args):
         stats = {"sent": 0, "failed": 0, "retried": 0}
         tasks = {}
 
+        async def complete_chat(prompt, schema, seed):
+            """A chat model: (the JSON answer, {"thinking", "completion_tokens"})."""
+            r = await client.chat.completions.create(
+                model=model, messages=[{"role": "user", "content": prompt}], temperature=gen["temperature"],
+                top_p=gen["top_p"], max_tokens=gen["max_tokens"], seed=seed,
+                presence_penalty=gen.get("presence_penalty", 0.0),
+                extra_body={"top_k": gen["top_k"], "min_p": gen["min_p"], "repetition_penalty": gen["repetition_penalty"],
+                            "chat_template_kwargs": cfg["template"],
+                            "structured_outputs": {"json": without_reasoning(schema) if cfg["thinking"] else schema}})
+            msg = r.choices[0].message
+            thinking = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
+            return (msg.content or "").strip(), {"thinking": thinking, "finish_reason": r.choices[0].finish_reason,
+                                                 "completion_tokens": r.usage.completion_tokens if r.usage else None}
+
         async def complete(prompt, schema, seed):
+            """(the response, extra fields for the record), or (None, {}) when the server does not answer."""
             for tries in range(8):
                 extra = {"top_k": gen["top_k"], "min_p": gen["min_p"], "repetition_penalty": gen["repetition_penalty"],
                          **({"structured_outputs": {"json": schema}} if guided["key"] == "structured_outputs"
                             else {"guided_json": schema})}
                 try:
+                    if cfg:
+                        return await complete_chat(prompt, schema, seed)
                     r = await client.completions.create(model=model, prompt=prompt, temperature=gen["temperature"],
                                                         top_p=gen["top_p"], max_tokens=gen["max_tokens"], seed=seed,
                                                         extra_body=extra)
-                    return r.choices[0].text.strip()
+                    return r.choices[0].text.strip(), {}
                 except BadRequestError as e:
-                    if guided["key"] == "structured_outputs" and "structured_outputs" in str(e):
+                    if not cfg and guided["key"] == "structured_outputs" and "structured_outputs" in str(e):
                         guided["key"] = "guided_json"
                         print("server does not take structured_outputs: using guided_json")
                         continue
                     print(f"  request refused: {str(e)[:300]}")
-                    return None
+                    return None, {}
                 except Exception as e:   # connection trouble, timeouts: wait and try again
                     print(f"  request error ({type(e).__name__}: {str(e)[:120]}); retrying")
                     await asyncio.sleep(min(120, 5 * 2 ** tries))
-            return None
+            return None, {}
 
         async def one(name, seed, m, out, schema, valid, record):
             async with sem:
-                text = None
+                text, extra = None, {}
                 for attempt in range(RETRIES + 1):
                     stats["sent"] += 1
                     stats["retried"] += attempt > 0
-                    text = await complete(m["prompt"], schema, seed_for(m["prompt"], attempt, seed))
+                    text, extra = await complete(m["prompt"], schema, seed_for(m["prompt"], attempt, seed))
                     if text is None or valid(text):
                         break
             if text is None:          # refused or unreachable: not written, so the next start tries again
                 stats["failed"] += 1
                 return
             with open(out, "a", encoding="utf-8") as f:
-                f.write(json.dumps(record(m, text), default=native) + "\n")
+                f.write(json.dumps({**record(m, text), **extra}, default=native) + "\n")
 
         async def report(name, start, n):
             await asyncio.gather(*tasks[name])
@@ -643,7 +685,7 @@ def cmd_slim(args):
     with gzip.open(dst, "wt", encoding="utf-8") as f:
         for line in B.iter_lines(src):
             r = json.loads(line)
-            for k in ("prompt", "full_response", "stage1_response"):
+            for k in ("prompt", "full_response", "stage1_response", "thinking"):
                 r.pop(k, None)
             f.write(json.dumps(r, default=native) + "\n")
     print(f"Wrote {dst}")
@@ -733,6 +775,57 @@ def pc(x):
     return "N/A" if x is None else f"{100 * x:.1f}%"
 
 
+NOT_BEST = {"R1": "R0 again", "R2": "the baseline", "R8": "a control"}
+
+
+def cmd_best(args):
+    """The job with the highest strict KT accuracy (its name is the only line on stdout, for run_kt_qwen4_a100.sh).
+    Not candidates: NOT_BEST, R18 (its KT is R0's) and R19 (no LLM). Stops if a candidate is not finished."""
+    runs = {}
+    for name, (_spec, _seed, _refs, _judged, kind, _stage, _what) in JOBS.items():
+        if kind == "llm" and name not in NOT_BEST:
+            path = KP.result_file(result_path(args, name))
+            runs[name] = KP.load_records(path) if path else []
+    full = max(len(r) for r in runs.values())
+    missing = [name for name, r in runs.items() if not full or len(r) < 0.99 * full]
+    if missing:
+        raise SystemExit(f"best: not finished yet: {', '.join(missing)} (name the job yourself instead, e.g. JOBS=R0,R2)")
+    strict = {name: sum(map(hit, r)) / len(r) for name, r in runs.items()}
+    ranked = sorted(strict, key=strict.get, reverse=True)
+    for name in ranked:
+        print(f"  {name:4} strict KT {pc(strict[name])}  {JOBS[name][6]}", file=sys.stderr)
+    print(ranked[0])
+
+
+def paper_tables(runs, meta):
+    """The paper's Table 2 and Table 3 (B.kt_table2 / B.kt_table3, the paper's scoring), every run as a row below the
+    paper's published Qwen3-Next-80B-Instruct (its 500 students; the user keeps only that model). Table 2 adds the parse rate and strict KT accuracy."""
+    cols = (B.MC_SELECT_1, B.MC_SELECT_ALL, B.FILL_IN)
+    t2rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals), "", ""] for n, vals in B.PAPER_TABLE2.items() if "Inst" in n]
+    t3rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals)] for n, vals in B.PAPER_TABLE3.items() if "Instruct" in n]
+    first = None
+    for name, recs in runs.items():
+        t2, t3 = B.kt_table2(recs), B.kt_table3(recs)
+        label = f"{name}: {meta[name]['what']}"
+        t2rows.append([label, pc(t2["fkt_acc"]), pc(t2["correct"]["fkt_acc"]), pc(t2["correct"]["cog_acc"]),
+                       pc(t2["incorrect"]["fkt_acc"]), pc(t2["incorrect"]["cog_acc"]), pc(t2["parse_rate"]),
+                       pc(sum(map(hit, recs)) / len(recs))])
+        t3rows.append([label, *(pc(t3[c]["cog_acc"]) if c in t3 else "N/A" for c in cols)])
+        first = first or t3
+    if first:
+        t3rows.append(["Random guess (these targets)", *(pc(first[c]["random_baseline"]) if c in first else "N/A" for c in cols)])
+    n3 = ", ".join(f"{c} {first[c]['n']:,}" for c in cols if first and c in first)
+    return ["\n## Table 2. Knowledge tracing accuracy, by whether the student was correct\n",
+            "As the paper's Table 2: FKT Acc. leaves out unparsed predictions; the Correct and Incorrect columns count "
+            "them as wrong; Cog. Acc. on Incorrect uses truly wrong answers only. Strict FKT Acc. counts unparsed as "
+            "wrong. The first row is the paper's published Qwen3-Next-80B-Instruct on its 500 students; the jobs are on these students.\n",
+            B.markdown_table(["Model", "FKT Acc.", "Correct: FKT Acc.", "Correct: Cog. Acc.", "Incorrect: FKT Acc.",
+                              "Incorrect: Cog. Acc.", "Parsed", "Strict FKT Acc."], t2rows),
+            "\n## Table 3. Cognitive accuracy on incorrect answers, by problem type\n",
+            f"As the paper's Table 3: exact match, on answers that differ from the key (wrong answers: {n3}).\n",
+            B.markdown_table(["Model", "MC (select 1)", "MC (select all)", "Fill-in-blank"], t3rows)]
+
+
 def cmd_evaluate(args):
     runs, meta = {}, {}
     names = list(JOBS) + sorted(f[:-len(".job.json")] for f in os.listdir(args.out_dir)
@@ -749,25 +842,50 @@ def cmd_evaluate(args):
             spec, seed, refs, judged, kind, _s, what = JOBS[name]
             meta[name] = {"refs": refs, "judged": judged, "what": what, "variant": spec}
         runs[name] = KP.load_records(path)
+    if args.model != DEFAULT_MODEL:   # the same jobs on the 80B (in <split>/), compared pair by pair
+        for name in list(runs):
+            path = KP.result_file(os.path.join(args.base_dir, f"{name}_{DEFAULT_MODEL}_bin{B.BIN_SIZE}_hist{B.MIN_HISTORY}.jsonl"))
+            if path:
+                ids = {x["prediction_id"] for x in runs[name]}
+                runs[f"80B {name}"] = [x for x in KP.load_records(path) if x["prediction_id"] in ids]
+                meta[f"80B {name}"] = {"refs": [], "judged": "KT", "what": f"{meta[name]['what']} (Qwen3-Next-80B)", "variant": ""}
+                meta[name]["refs"] = [f"80B {name}"] + list(meta[name].get("refs") or [])
+        for name in list(runs):           # does the job still beat the baseline, on each model?
+            base = "80B R2" if name.startswith("80B ") else "R2"
+            if base in runs and name != base and base not in meta[name]["refs"]:
+                meta[name]["refs"] = list(meta[name]["refs"]) + [base]
     for old in [o.strip() for o in (args.old or "").split(",") if o.strip()]:
-        path = KP.result_file(os.path.join(OLD_DIR, f"{old}_qwen3next80b_awq_bin{B.BIN_SIZE}_hist{B.MIN_HISTORY}.jsonl"))
+        if old == "paper":   # the paper's own published predictions for these students
+            path = KP.result_file(os.path.join(OLD_DIR, f"paper_qwen3next80b_instruct_bf16_n{len(KP.selected(args))}.jsonl"))
+            what = "the paper's Qwen3-Next-80B-Instruct, BF16, published predictions"
+        else:
+            path = KP.result_file(os.path.join(OLD_DIR, f"{old}_qwen3next80b_awq_bin{B.BIN_SIZE}_hist{B.MIN_HISTORY}.jsonl"))
+            what = f"earlier run ({old}, no guided JSON)"
         if path:
             runs[f"old:{old}"] = KP.load_records(path)
-            meta[f"old:{old}"] = {"refs": [], "judged": "KT", "what": f"earlier run ({old}, no guided JSON)", "variant": ""}
+            meta[f"old:{old}"] = {"refs": [], "judged": "KT", "what": what, "variant": ""}
+        else:
+            print(f"old:{old}: not found in {OLD_DIR}")
     if not runs:
         raise SystemExit(f"no results in {args.out_dir}")
+    full = max(len(r) for r in runs.values())
+    for name in [n for n, r in runs.items() if len(r) < 0.99 * full]:   # a job still running
+        print(f"{name}: {len(runs[name]):,} of {full:,} predictions so far" + ("" if args.partial else ": left out (--partial to include)"))
+        if not args.partial:
+            del runs[name]
     rows = []
     for name, recs in runs.items():
         m = run_metrics(recs)
         rows.append([name, meta[name]["what"], f"{m['n']:,}", pc(m["parse"]), pc(m["fkt"]), pc(m["strict"]), pc(m["balanced"]),
                      pc(m["says_correct"]), pc(m["correct"]), pc(m["incorrect"]), pc(m["csm"]), pc(m["mc1"]), pc(m["mcall"]), pc(m["fill"])])
-    report = [f"# KT experiments, {args.split} split ({os.path.relpath(args.out_dir, KP.REPO_DIR)})\n",
+    report = [f"# KT experiments, {args.split} split, {args.model} ({os.path.relpath(args.out_dir, KP.REPO_DIR)})\n",
               "Strict: an unparsed prediction counts as wrong. FKT: the paper's accuracy on parsed predictions only. "
               "Balanced: the mean of the KT accuracy on Correct and on Incorrect targets. CSM: exact answer on truly wrong "
               "answers (Incorrect), and by problem type (Table 3, exact match). Each run on its own predictions.\n",
               B.markdown_table(["Job", "What", "Predictions", "Parsed", "FKT acc.", "Strict KT", "Balanced", "Says correct",
                                 "KT Correct", "KT Incorrect", "CSM Incorrect", "CSM MC (select 1)", "CSM MC (select all)",
                                 "CSM Fill-in"], rows)]
+    report += paper_tables(runs, meta)
     crow = []
     for name in runs:
         for ref in meta[name].get("refs") or []:
@@ -801,7 +919,7 @@ def cmd_evaluate(args):
 
 COMMANDS = {"list": cmd_list, "stage": cmd_stage, "pick-test": cmd_pick_test, "show-prompt": cmd_show_prompt,
             "check-base": cmd_check_base, "check-length": cmd_check_length, "run": cmd_run, "queue": cmd_queue,
-            "evaluate": cmd_evaluate, "slim": cmd_slim, "run-all": cmd_run_all}
+            "evaluate": cmd_evaluate, "best": cmd_best, "slim": cmd_slim, "run-all": cmd_run_all}
 
 
 def parse_args(argv=None):
@@ -817,9 +935,13 @@ def parse_args(argv=None):
     ap.add_argument("--stage", choices=["0", "1", "all"], default="all")
     ap.add_argument("--which", choices=["first", "longest"], default="first")
     ap.add_argument("--jobs", default=None, help="run-all: these jobs, comma-separated (default: R0 ... R19)")
+    ap.add_argument("--model", choices=list(MODELS), default=DEFAULT_MODEL,
+                    help="run-all / evaluate / slim: the LLM (default: the 80B of every job)")
     ap.add_argument("--server", default="http://localhost:8011/v1", help="run-all: the vLLM server")
     ap.add_argument("--concurrency", type=int, default=256, help="run-all: requests in flight")
-    ap.add_argument("--old", default=None, help="evaluate: also these runs of Results/kt_practice_main")
+    ap.add_argument("--old", default=None, help="evaluate: also these runs of Results/kt_practice_main (paper: the paper's "
+                                                "published predictions)")
+    ap.add_argument("--partial", action="store_true", help="evaluate: also jobs still running (on fewer predictions)")
     ap.add_argument("--students", type=int, default=0, help="test run on the first N students (folder <split>_testN)")
     ap.add_argument("--num-gpus", type=int, default=1)
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.9)
@@ -829,7 +951,8 @@ def parse_args(argv=None):
     ap.add_argument("--cache-dir", default=None)
     args = ap.parse_args(argv)
     args.base_dir = os.path.join(EXP_DIR, args.split)
-    args.out_dir = args.base_dir + (f"_test{args.students}" if args.students else "")
+    args.out_dir = args.base_dir + ("" if args.model == DEFAULT_MODEL else f"_{args.model}") + (
+        f"_test{args.students}" if args.students else "")
     args.seed, args.force, args.n = PICK_SEED, False, 0   # kt_practice_benchmark's pick-users / stage arguments
     return args
 
