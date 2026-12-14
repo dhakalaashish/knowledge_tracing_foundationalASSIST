@@ -114,10 +114,13 @@ class OpenAIProvider:
         if args.base_url:
             kw["base_url"] = args.base_url
             kw["api_key"] = os.environ.get("OPENAI_API_KEY", "EMPTY")
+            kw["timeout"] = 3600   # a local server under full load can take longer than the default 10 minutes
         self.client = OpenAI(**kw)
         self.model = args.model
         self.params = {"base_url": args.base_url, "max_completion_tokens": args.max_tokens,
                        "temperature": args.temperature, "reasoning_effort": args.reasoning_effort}
+        if getattr(args, "extra_body", None):   # only when given, so earlier runs' recorded params still match
+            self.params["extra_body"] = args.extra_body
 
     def describe(self):
         return {"provider": self.name, "model": self.model, "params": self.params}
@@ -132,6 +135,8 @@ class OpenAIProvider:
             body["temperature"] = self.params["temperature"]
         if self.params["reasoning_effort"]:
             body["reasoning_effort"] = self.params["reasoning_effort"]
+        if self.params.get("extra_body"):
+            body["extra_body"] = self.params["extra_body"]
         resp = self.client.chat.completions.create(**body)
         raw = resp.model_dump(mode="json")
         choice = raw["choices"][0]

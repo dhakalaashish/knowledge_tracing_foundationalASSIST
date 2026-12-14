@@ -78,6 +78,9 @@ def add_provider_args(ap):
     g = ap.add_argument_group("openai")
     g.add_argument("--reasoning-effort", help="reasoning_effort for reasoning models (e.g. low, medium, high)")
     g.add_argument("--base-url", help="OpenAI-compatible server instead of api.openai.com (e.g. a vLLM server)")
+    g.add_argument("--extra-body", type=json.loads,
+                   help="JSON object of extra request fields for an OpenAI-compatible server, e.g. "
+                        "'{\"chat_template_kwargs\": {\"reasoning_effort\": \"high\"}, \"top_k\": 20, \"top_p\": 0.95}'")
     g = ap.add_argument_group("gemini")
     g.add_argument("--gemini-include-thoughts", action="store_true", help="return and log thought summaries")
     g = ap.add_argument_group("local (offline vLLM)")

@@ -862,7 +862,7 @@ def paper_tables(runs, meta):
     paper's published Qwen3-Next-80B-Instruct (its 500 students; the user keeps only that model). Table 2 adds the parse rate and strict KT accuracy."""
     cols = (B.MC_SELECT_1, B.MC_SELECT_ALL, B.FILL_IN)
     t2rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals), "", "", "", ""] for n, vals in B.PAPER_TABLE2.items() if "Inst" in n]
-    t3rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals)] for n, vals in B.PAPER_TABLE3.items() if "Instruct" in n]
+    t3rows = [[f"{n} (paper, its 500 students)", *(f"{v:.1f}%" for v in vals)] for n, vals in B.PAPER_TABLE3.items() if "Qwen" in n and "Instruct" in n]
     first = None
     for name, recs in runs.items():
         t2, t3 = B.kt_table2(recs), B.kt_table3(recs)

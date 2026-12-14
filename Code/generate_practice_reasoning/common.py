@@ -18,7 +18,9 @@ import prompts as P
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DEFAULT_PROBLEMS_CSV = os.path.join(REPO_ROOT, "Data", "Problems.csv")
-RENDERED_JSONL = os.path.join(HERE, "problems_rendered.jsonl")
+# PROBLEMS_JSONL=problems_rendered_context.jsonl: the same problems with the earlier part of the set in front of the
+# fixable incomplete ones (tools/build_context_problems.js). The run manifests record which file was used.
+RENDERED_JSONL = os.path.join(HERE, os.environ.get("PROBLEMS_JSONL") or "problems_rendered.jsonl")
 RUNS_DIR = os.path.join(HERE, "runs")
 
 
