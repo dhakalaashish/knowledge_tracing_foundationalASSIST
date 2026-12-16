@@ -14,7 +14,9 @@
 #   nohup bash run_qwen4_labels_a100.sh > qwen4_labels.log 2>&1 &     L then D
 #   nohup bash run_qwen4_labels_a100.sh D > qwen4_labels.log 2>&1 &   only D
 # Progress: grep -E "^===" qwen4_labels.log ; ls runs/qwen4_35b_noex/rows | wc -l ; ls runs/qwen4_35b_noex_diag/items | wc -l
-# Settings: WORKERS (128), MAX_TOKENS (32768), PORT (8012), UTIL (0.92), MAXLEN (131072), EFFORT (high).
+# Settings: WORKERS (128), MAX_TOKENS (32768), PORT (8012), UTIL (0.92), MAXLEN (131072), EFFORT (high), FORCE (0).
+# Redo after a first run (labels as before; the diagnoses' token limit raised):
+#   nohup sh -c 'bash run_qwen4_labels_a100.sh L && MAX_TOKENS=65536 FORCE=1 bash run_qwen4_labels_a100.sh D' > qwen4_labels_redo.log 2>&1 &
 set -u
 cd "$(dirname "$0")"
 mkdir -p logs
@@ -37,6 +39,9 @@ STEPS="${*:-L D}"
 COMMON=(--provider openai --base-url "http://localhost:$PORT/v1" --model "$MODEL" --framework no_examples
         --workers "$WORKERS" --max-tokens "$MAX_TOKENS" --temperature 1.0
         --extra-body "{\"chat_template_kwargs\": {\"reasoning_effort\": \"$EFFORT\"}, \"top_k\": 20, \"top_p\": 0.95, \"min_p\": 0.0}")
+# FORCE=1: let a resumed run use settings that differ from its manifest (e.g. MAX_TOKENS=65536 for the diagnoses that hit
+# the 32,768-token limit); each invocation's settings stay in the run folder's invocations.jsonl
+[ "${FORCE:-0}" = 1 ] && COMMON+=(--force)
 if [ "$SMOKE" = 1 ]; then
   TAG=smoke_
   # one problem per question type (as run_gb300.sh's smoke test) + two fixable ones (sets PSBB6QW part 2, PSBBACU part 5)
