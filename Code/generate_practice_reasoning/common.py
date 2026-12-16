@@ -186,6 +186,7 @@ def parse_rows(spec, n_max):
 # ---------------------------------------------------------------- checking the answers
 
 FENCE_RE = re.compile(r"^```[A-Za-z]*\s*\n(.*?)\n?```$", re.S)
+TRAILING_COMMA_RE = re.compile(r",(\s*[\]}])")   # a comma right before a closing ] or }
 
 
 def _repair_backslashes(s):
@@ -200,7 +201,8 @@ def parse_json_answer(text):
 
     Returns (obj, how) where how is "exact" (the whole answer parsed as JSON) or "fenced" (the
     whole answer was one ```json ... ``` block), plus ", backslashes repaired" when the only problem was
-    backslashes that are not JSON escapes (LaTeX in a string). Anything else, including text before or after
+    backslashes that are not JSON escapes (LaTeX in a string), and ", trailing commas removed" when a list or object
+    ended in a comma. Anything else, including text before or after
     the object, raises ValueError.
     """
     s = (text or "").strip()
@@ -211,13 +213,20 @@ def parse_json_answer(text):
     try:
         obj = json.loads(s)
     except json.JSONDecodeError as e:
-        if "Invalid \\escape" not in str(e):
-            raise ValueError(f"not valid JSON: {e}") from None
+        # two repairs, each kept only if the result then parses: backslashes that are not JSON escapes (LaTeX), and
+        # a comma after the last item of a list or object ("},\n]"), which Qwen4 writes often
+        fixed, done = s, []
+        if "Invalid \\escape" in str(e):
+            fixed, done = _repair_backslashes(fixed), done + ["backslashes repaired"]
+        if TRAILING_COMMA_RE.search(fixed):
+            fixed, done = TRAILING_COMMA_RE.sub(r"\1", fixed), done + ["trailing commas removed"]
         try:
-            obj = json.loads(_repair_backslashes(s))
+            obj = json.loads(fixed) if done else None
         except json.JSONDecodeError:
+            obj = None
+        if obj is None:
             raise ValueError(f"not valid JSON: {e}") from None
-        how += ", backslashes repaired"
+        how += ", " + ", ".join(done)
     if not isinstance(obj, dict):
         raise ValueError(f"expected a JSON object, got {type(obj).__name__}")
     return obj, how
