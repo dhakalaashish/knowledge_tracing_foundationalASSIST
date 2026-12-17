@@ -35,9 +35,10 @@ node Code/tools/build_labeling_sample.js --n 100 --seed 2026 --min-students 3
 ## Send it to an annotator
 
 ```
-npm run annotator         # makes annotator/dist/Practice Labeling.zip
+npm run annotator              # makes the folder annotator/dist/Practice Labeling/
+npm run annotator -- --zip     # also zips it: annotator/dist/Practice Labeling.zip
 ```
-The zip holds one web page that the annotator opens with a double-click: nothing to install, no internet, no password. It asks for their name, leads them through the problems, saves in their browser as they go, and at the end has them download `<name>_annotations.json` and email it to Aashish. The file has the same format as the app's, so it can go straight into `annotations/`. The cards are the app's own (`public/labeling.js`); run the command again after changing them or the sample.
+Copy the folder to each annotator. It holds one web page that the annotator opens with a double-click: nothing to install, no internet, no password. It asks for their name, leads them through the problems, saves in their browser as they go, and at the end has them download `<name>_annotations.json` and email it to Aashish. The file has the same format as the app's, so it can go straight into `annotations/`. The cards are the app's own (`public/labeling.js`); run the command again after changing them or the sample.
 
 ## Run it on this PC
 

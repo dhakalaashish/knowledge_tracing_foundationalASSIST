@@ -1,6 +1,7 @@
 // Builds the annotator's copy of the labeling app: one HTML file that opens with a double-click (no server, nothing to
-// install), and a zip of it to send. From labeling_app/:
-//   npm run annotator        ->  annotator/dist/Practice Labeling.zip
+// install), in a folder to copy to each annotator. From labeling_app/:
+//   npm run annotator              ->  annotator/dist/Practice Labeling/ (Start Labeling.html, READ ME FIRST.txt)
+//   npm run annotator -- --zip     ->  also annotator/dist/Practice Labeling.zip
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -40,6 +41,10 @@ fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(folder, { recursive: true });
 fs.writeFileSync(path.join(folder, "Start Labeling.html"), html);
 fs.writeFileSync(path.join(folder, "READ ME FIRST.txt"), read(HERE, "README.txt").replace(/\n/g, "\r\n"));
+if (!process.argv.includes("--zip")) {
+  console.log(`${folder} (${Math.round(fs.statSync(path.join(folder, "Start Labeling.html")).size / 1024)} KB page, ${data.problems.length} problems)`);
+  process.exit(0);
+}
 // Windows' own tar (not Compress-Archive, whose backslashes break the folder on a Mac)
 execFileSync(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"), ["-a", "-c", "-f", zip, "-C", DIST, "Practice Labeling"], { stdio: "inherit" });
 console.log(`${zip} (${Math.round(fs.statSync(zip).size / 1024)} KB, ${data.problems.length} problems)`);

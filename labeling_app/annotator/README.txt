@@ -3,8 +3,8 @@ MATH PRACTICE LABELING
 
 Thank you for helping! There is nothing to install.
 
-1. Unzip this folder: right-click the zip and choose "Extract All"
-   (on a Mac, double-click the zip).
+1. Copy this folder to your computer. If you got it as a zip, unzip it first:
+   right-click the zip and choose "Extract All" (on a Mac, double-click it).
 2. Double-click "Start Labeling.html". It opens in your web browser.
    Chrome or Edge work best.
 3. Type your name and follow the steps. Your work is saved as you go, so
