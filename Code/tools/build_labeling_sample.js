@@ -13,9 +13,10 @@
 // 2), counted over ALL students in Data/Interactions.csv, whether or not they used a hint or saw the answer. Equal
 // numbers (0.5, .5, 1/2) count as one answer, as do multiple-choice answers with the same choices; an answer equal to
 // the correct one, or marked right for other students, is left out. Each shows how many students gave it, and how many of those had no help. No model
-// diagnoses or labels.
+// diagnoses or labels. A problem that is a later part of a longer question also carries the earlier
+// parts the dataset has (Problem Set Id, Problem Part), and the numbers of those it does not.
 //
-// Writes labeling_app/data/problems.json, Results/labeling_sample/sample_report.md and sample_ids.csv.
+// Writes labeling_app/public/data/problems.json, Results/labeling_sample/sample_report.md and sample_ids.csv.
 
 const fs = require("fs");
 const path = require("path");
@@ -24,7 +25,7 @@ const REPO = path.resolve(__dirname, "..", "..");
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : dflt; };
 const SEED = Number(opt("--seed", 2026));
-const APP_DATA = path.join(REPO, "labeling_app", "data", "problems.json");
+const APP_DATA = path.join(REPO, "labeling_app", "public", "data", "problems.json");
 const REPORT_DIR = path.join(REPO, "Results", "labeling_sample");
 const INTERACTIONS_CSV = path.join(REPO, "Data", "Interactions.csv");
 const MIN_STUDENTS = Number(opt("--min-students", 3));
@@ -135,6 +136,14 @@ for (const r of table(path.join(REPO, "Data", "Problems.csv"))) {
   const pid = (r.problem_id || "").trim();
   if (pid && !problems.has(pid)) problems.set(pid, r);
 }
+// Problem Set Id -> its problem ids: the parts of one longer question, some of which the dataset may not have
+const sets = new Map();
+const partOf = pid => Number(problems.get(pid)["Problem Part"]) || 1;
+for (const [pid, r] of problems) {
+  const s = r["Problem Set Id"];
+  if (!sets.has(s)) sets.set(s, []);
+  sets.get(s).push(pid);
+}
 const skills = new Map();     // problem_id -> [{code, name}] in file order
 for (const r of table(path.join(REPO, "Data", "Skills.csv"))) {
   const pid = (r.problem_id || "").trim(), code = (r.node_code || "").trim();
@@ -200,7 +209,8 @@ let picked = [];
 for (const key of [...cells.keys()].sort()) { const c = cells.get(key); picked.push(...shuffle(c.pids, rand).slice(0, c.take)); }
 picked = shuffle(picked, rand);
 
-function card(pid, k) {
+// what the student sees of a problem, and its correct answer
+function question(pid) {
   const r = problems.get(pid);
   const type = typeOf(pid);
   const options = MC.includes(type) && (r["Multiple Choice Options"] || "").trim()
@@ -211,11 +221,22 @@ function card(pid, k) {
     const hits = options.map((o, i) => want.includes(optionKey(o)) ? i : -1).filter(i => i >= 0);
     if (hits.length) correctLetters = hits.map(letter).join(", ");
   }
-  const wrongAnswers = wrongAnswersOf(pid, options, correctLetters);
   return {
-    card: k, id: pid, type, answer_type: r["Answer Types"] || "", body: r["Problem Body"] || "",
+    id: pid, type, answer_type: r["Answer Types"] || "", body: r["Problem Body"] || "",
     options, fill_options: r["Fill-in Options"] || "", correct: (r["Multiple Choice Answers"] || "").trim() || fixDate(r["Fill-in Answers"]),
-    correct_letters: correctLetters, skills: skills.get(pid) || [], primary_skill: skillOf(pid), wrong_answers: wrongAnswers,
+    correct_letters: correctLetters,
+  };
+}
+function card(pid, k) {
+  const q = question(pid), part = partOf(pid);
+  const earlier = sets.get(problems.get(pid)["Problem Set Id"]).filter(x => partOf(x) < part).sort((a, b) => partOf(a) - partOf(b));
+  const have = new Set(earlier.map(partOf));
+  return {
+    card: k, ...q,
+    part,                                          // its place in a longer question (1: its start)
+    earlier: earlier.map(x => ({ part: partOf(x), ...question(x) })),      // the earlier parts the dataset has
+    missing_parts: Array.from({ length: part - 1 }, (_, i) => i + 1).filter(i => !have.has(i)),   // and those it does not
+    skills: skills.get(pid) || [], primary_skill: skillOf(pid), wrong_answers: wrongAnswersOf(pid, q.options, q.correct_letters),
   };
 }
 // the wrong answers to the picked problems: problem_id -> answer key -> {spellings, all, alone: sets of students}

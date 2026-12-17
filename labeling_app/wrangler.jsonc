@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "practice-labeling",            // the address: https://practice-labeling.<your subdomain>.workers.dev
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  // every request goes through the Worker first, so no file is served without the password
+  "assets": { "directory": "./public/", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "durable_objects": { "bindings": [{ "name": "LABELS", "class_name": "LabelStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LabelStore"] }]
+}

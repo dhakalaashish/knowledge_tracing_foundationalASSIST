@@ -1,0 +1,92 @@
+<!-- the start page: who is labeling -->
+<main id="login" class="login">
+  <div class="login-box wide">
+    <h1>Math Practice Labeling</h1>
+    <p>Thank you for helping. You will label <b id="start-n">100</b> math problems, one at a time. For each problem:</p>
+    <ol class="steps-list">
+      <li><b>Practices.</b> Choose the mathematical practices a student needs to solve it, in the order the student uses them. There are seven, including <b>Math Fact</b>: recalling math knowledge the problem needs but doesn't state (definitions, vocabulary and notation, formulas, theorems, unit equivalences). A practice used more than once is added again (R1, R2, …), and you can note what each one requires.</li>
+      <li><b>Top practice.</b> Choose the step where the problem's difficulty lies.</li>
+      <li><b>Wrong answers.</b> For each wrong answer students gave, say what kind of error it is: practice error, student guessed, misunderstood question, or can't tell. For a practice error, mark what happened at each step.</li>
+    </ol>
+    <p>If part of a question is missing and you can't tell what it asks, tick <b>Incomplete question</b>, and still label what you can. If just a picture is missing, guess what it shows.</p>
+    <details class="example">
+      <summary>See an example</summary>
+      <p>Tyler orders a meal that costs $15. If the tax rate is 6.6%, how much will the sales tax be? <b>Correct answer: 0.99</b></p>
+      <ul>
+        <li><b>Practices, in order:</b> F1 Math Fact (6.6% means 6.6 ÷ 100 = 0.066), R1 Representing (set it up as 15 × 0.066), P1 Procedural Fluency (calculate it). Order: F1 → R1 → P1.</li>
+        <li><b>Top practice:</b> R1 Representing.</li>
+        <li><b>Wrong answer “15.99”:</b> practice error. F1: correctly done. R1: incorrectly done (it is the total, not the tax). P1: correctly done (the arithmetic is right).</li>
+      </ul>
+    </details>
+
+    <div id="saved-box" hidden>
+      <h2 class="start-h">Welcome back</h2>
+      <div id="saved-list" class="saved-list"></div>
+    </div>
+    <form id="login-form">
+      <label for="name" id="name-label">What is your name?</label>
+      <input id="name" autocomplete="off" maxlength="40" placeholder="Your name" required>
+      <button type="submit">Start labeling</button>
+    </form>
+    <p id="login-error" class="error" role="alert" hidden></p>
+    <ul class="small notes-list">
+      <li>Your work is saved in this browser as you go. Stop whenever you like. To continue, open this same file in the <b>same browser on the same computer</b>.</li>
+      <li>Don't use a private window, and don't clear your browsing data until you have downloaded your labels.</li>
+      <li>Each problem is timed, only while it is open in front of you.</li>
+    </ul>
+    <p class="small">Already downloaded your labels, and want to continue from that file? <button type="button" class="link" id="open-file">Open the file</button><input id="file" type="file" accept=".json,application/json" hidden></p>
+  </div>
+</main>
+
+<!-- labeling -->
+<div id="app" hidden>
+  <header class="top">
+    <div class="top-row">
+      <div class="progress-text"><b id="done-count">0</b> of <b id="total-count">0</b> done</div>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <div class="who"><span id="who"></span> · <button type="button" id="switch" class="link">start page</button></div>
+    </div>
+    <div class="top-row small">
+      <span id="save-status"></span>
+      <span>Time on this problem: <b id="timer">0:00</b> <span id="timer-state"></span></span>
+      <button type="button" id="download" class="link">Download my labels</button>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <button type="button" id="prev">← Previous</button>
+    <span id="position"></span>
+    <button type="button" id="next">Next →</button>
+    <button type="button" id="next-todo">Next unfinished</button>
+  </nav>
+
+  <article id="card" class="card"></article>
+
+  <details class="panel">
+    <summary>All problems (jump to any)</summary>
+    <p class="small"><span class="sq done"></span> done <span class="sq started"></span> started <span class="sq"></span> not started</p>
+    <div id="grid" class="grid"></div>
+  </details>
+
+  <div class="guide"><div class="guide-in"><span id="guide-text" role="status"></span><button type="button" id="guide-go"></button></div></div>
+</div>
+
+<!-- all done -->
+<main id="finish" class="login" hidden>
+  <div class="login-box wide">
+    <h1>Done! You labeled all <span id="finish-n">100</span> problems.</h1>
+    <p>Thank you, <span id="finish-who"></span>. One last step: download your labels, then email them to Aashish.</p>
+    <p><button type="button" id="finish-download" class="primary">Download my labels</button></p>
+    <p class="small"><button type="button" class="link" id="finish-back">Go back to the problems</button></p>
+  </div>
+</main>
+
+<!-- after a download -->
+<dialog id="downloaded" aria-labelledby="dl-title">
+  <h2 id="dl-title">Now email your labels to Aashish</h2>
+  <p>Your labels were downloaded as:</p>
+  <p class="dl-file"><code id="dl-file"></code></p>
+  <p>Look in your <b>Downloads</b> folder. <b>Please email this file to Aashish.</b> If you see more than one, send the newest.</p>
+  <p id="dl-part" class="dl-part" hidden></p>
+  <p class="dl-buttons"><button type="button" id="dl-again">Download again</button><button type="button" id="dl-close" class="primary">OK</button></p>
+</dialog>

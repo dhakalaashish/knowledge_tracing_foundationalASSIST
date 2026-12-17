@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FoundationalASSIST Practice Labeling</title>
+<style>
+:root { --bg: #f7f6f2; --fg: #22211d; --line: #dedad0; --card: #ffffff; --accent: #2c5fb3; --on-accent: #ffffff; --err: #b3372e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171715; --fg: #e8e5dd; --line: #34322d; --card: #201f1c; --accent: #7fa7ea; --on-accent: #171715; --err: #ef7d73; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+form { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+h1 { font-size: 22px; margin: 0 0 16px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input { width: 100%; font: inherit; color: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); }
+button { margin-top: 12px; font: inherit; padding: 8px 18px; border: 0; border-radius: 7px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+p { color: var(--err); margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<form id="form">
+  <h1>FoundationalASSIST Practice Labeling</h1>
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="current-password" required autofocus>
+  <button type="submit">Continue</button>
+  <p id="error" role="alert" hidden></p>
+</form>
+<script>
+document.getElementById("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const error = document.getElementById("error");
+  error.hidden = true;
+  try {
+    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: document.getElementById("password").value }) });
+    if (r.ok) return location.reload();
+    throw new Error((await r.json()).error);
+  } catch (e) { error.textContent = e.message || "The server cannot be reached."; error.hidden = false; }
+});
+</script>
+</body>
+</html>

@@ -1,13 +1,23 @@
 {
   "name": "foundationalassist-practice-labeling",
-  "version": "1.0.0",
-  "description": "Blind, timed manual labeling of FoundationalASSIST problems: practices in order, top practice, and diagnoses of common wrong answers. No database: each labeler's work is saved to annotations/<name>_annotations.json.",
+  "version": "2.0.0",
+  "description": "Blind, timed manual labeling of FoundationalASSIST problems: practices in order, top practice, and the kind of error behind each wrong answer.",
   "private": true,
+  "type": "module",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "annotator": "node annotator/build_annotator.js",
+    "practices": "node build_practices.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy --secrets-file .env",
+    "backup": "node transfer.js backup",
+    "upload": "node transfer.js upload"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
   }
 }

@@ -1,194 +1,124 @@
-// FoundationalASSIST practice labeling: a tiny web server (Node 18 or newer, no packages, no database).
+// The labeling app with Node (20 or newer, no packages): for this PC, or any server that keeps its files. On Cloudflare,
+// src/worker.js runs instead; both answer requests with src/core.js.
 //
-// It serves the labeling page (public/) and the problems (data/problems.json), and keeps each labeler's work in
-// annotations/<name>_annotations.json. The page lists the labelers' names (for the "Who is labeling?" menu), but each
-// labeler only ever reads and writes their own file: no one sees anyone else's labels or progress.
+// Each labeler's work is annotations/<name>_annotations.json. It answers only this PC, with no password. To let other
+// computers in, set HOST=0.0.0.0: the app is then behind APP_PASSWORD (in .env or an environment variable).
 //
 //   node server.js                         http://localhost:8790
 //   PORT=80 HOST=0.0.0.0 ANNOTATIONS_DIR=/var/labels node server.js
-//
-// API (JSON):
-//   GET  /api/labelers                 -> [{name, file_name}]  (names only, sorted)
-//   POST /api/session {name, create}   -> {name, file_name, exists, annotations}  (a new labeler gets an empty file;
-//                                          create: true refuses a name that already has a file, with 409)
-//   PUT|POST /api/annotations/<file>   <- the labeler's annotations; merged per problem by updated_at, written
-//                                          atomically (temporary file, then rename). 410 if the file was deleted
-//                                          since the page opened it (its "created" time no longer matches)
-//   GET  /api/annotations/<file>       -> the labeler's own file (the page's "Download my file")
-//   DELETE /api/annotations/<file>     -> deletes a labeler and all their labels and times, for good
 
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
-const crypto = require("crypto");
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { handle } from "./src/core.js";
+import { loadEnv } from "./src/env.js";
 
-const ROOT = __dirname;
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+loadEnv(path.join(ROOT, ".env"));
+const HOST = process.env.HOST || "127.0.0.1";
+const ONLY_HERE = ["127.0.0.1", "localhost", "::1"].includes(HOST);
+const PASSWORD = ONLY_HERE ? null : process.env.APP_PASSWORD || "";
+if (!ONLY_HERE && PASSWORD.length < 8) {
+  console.error("Letting other computers in needs a password: set APP_PASSWORD (at least 8 characters) in labeling_app/.env or as an environment variable.");
+  process.exit(1);
+}
 const PUBLIC = path.join(ROOT, "public");
-const DATA_FILE = path.join(ROOT, "data", "problems.json");
 const ANNOTATIONS = path.resolve(process.env.ANNOTATIONS_DIR || path.join(ROOT, "annotations"));
 const PORT = Number(process.env.PORT || 8790);
-const HOST = process.env.HOST || "0.0.0.0";
-const MAX_BODY = 20 * 1024 * 1024;
-const SCHEMA = 2;   // 2: wrong answers get an error type (practice / guess / not applicable / can't tell) and, for a
-                    // practice error, a status for each practice of the problem in order
+const MAX_BODY = 5 * 1024 * 1024;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
                 ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
-
 fs.mkdirSync(ANNOTATIONS, { recursive: true });
-const problemsBytes = fs.readFileSync(DATA_FILE);
-const META = JSON.parse(problemsBytes).meta;
-const SAMPLE = { n: META.n, seed: META.seed, problems_file_sha1: crypto.createHash("sha1").update(problemsBytes).digest("hex") };
 
-// a labeler's name as a file name: letters, digits, "-" and "_" (spaces become "_"), lower case, at most 40 characters
-function fileName(name) {
-  return String(name || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9_\- ]+/g, "")
-    .trim().replace(/\s+/g, "_").toLowerCase().slice(0, 40);
+// ---------------------------------------------------------------- the labels, as files
+const fileOf = file => path.join(ANNOTATIONS, `${file}_annotations.json`);
+function read(file) {
+  let text;
+  try { text = fs.readFileSync(fileOf(file), "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; }
+  return JSON.parse(text);
 }
-const annotationsPath = file => path.join(ANNOTATIONS, `${file}_annotations.json`);
-
-function readAnnotations(file) {
-  try { return JSON.parse(fs.readFileSync(annotationsPath(file), "utf8")); } catch { return null; }
-}
-
-// one write at a time per labeler
-const queues = new Map();
-function enqueue(file, job) {
-  const next = (queues.get(file) || Promise.resolve()).then(job, job);
-  queues.set(file, next.catch(() => {}));
-  return next;
-}
-
-function merge(saved, incoming) {
-  const now = new Date().toISOString();
-  const out = saved || { labeler: incoming.labeler, file_name: incoming.file_name, created: incoming.created || now, problems: {} };
-  out.schema = SCHEMA;
-  out.sample = SAMPLE;
-  out.updated = now;
-  out.last_card = incoming.last_card ?? out.last_card;
-  out.problems = out.problems || {};
-  for (const [pid, entry] of Object.entries(incoming.problems || {})) {
-    const old = out.problems[pid];
-    if (!old || String(entry.updated_at || "") >= String(old.updated_at || "")) out.problems[pid] = entry;
-  }
-  return out;
-}
-
-function writeAtomic(file, obj) {
-  const target = annotationsPath(file);
-  const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+function write(file, obj) {   // atomically: a temporary file, then rename. Nothing here waits, so no two writes mix
+  const tmp = `${fileOf(file)}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(obj, null, 1));
-  fs.renameSync(tmp, target);
+  fs.renameSync(tmp, fileOf(file));
 }
+const tries = new Map();
+const store = {
+  list() {
+    return fs.readdirSync(ANNOTATIONS).map(f => /^([a-z0-9_\-]{1,40})_annotations\.json$/.exec(f)).filter(Boolean)
+      .map(m => ({ name: String(read(m[1])?.labeler || m[1]), file_name: m[1] }));
+  },
+  load: read,
+  create(file, fresh) { if (!read(file)) write(file, fresh); return read(file); },
+  save(file, created, changes, problems) {
+    const saved = read(file);
+    if (!saved || saved.created !== created) return false;
+    const merged = { ...saved, ...changes, problems: { ...saved.problems } };
+    for (const [pid, e] of Object.entries(problems)) {
+      const was = merged.problems[pid];
+      if (!was || String(e.updated_at || "") >= String(was.updated_at || "")) merged.problems[pid] = e;
+    }
+    write(file, merged);
+    return true;
+  },
+  remove(file) {
+    const had = fs.existsSync(fileOf(file));
+    if (had) fs.unlinkSync(fileOf(file));
+    for (const f of fs.readdirSync(ANNOTATIONS))
+      if (f.startsWith(`${file}_annotations.json.`) && f.endsWith(".tmp")) fs.unlinkSync(path.join(ANNOTATIONS, f));
+    return had;
+  },
+  triesSince: (address, since) => (tries.get(address) || []).filter(t => t > since).length,
+  addTry(address, now, since) {
+    for (const [a, times] of tries) if (times[times.length - 1] <= since) tries.delete(a);
+    tries.set(address, [...(tries.get(address) || []).filter(t => t > since), now]);
+  },
+  clearTries: address => tries.delete(address),
+};
 
-function send(res, status, body, type = "application/json; charset=utf-8") {
-  res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
-  res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+// ---------------------------------------------------------------- requests
+function asset(urlPath) {
+  const notFound = () => new Response("Not found", { status: 404 });
+  let rel;
+  try { rel = decodeURIComponent(urlPath).replace(/^\/+/, ""); } catch { return notFound(); }
+  const file = path.resolve(PUBLIC, rel);
+  if (!file.startsWith(PUBLIC + path.sep)) return notFound();
+  try { return new Response(fs.readFileSync(file), { headers: { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" } }); }
+  catch { return notFound(); }
 }
+// the visitor's address: behind a proxy, the last one the proxy added (earlier ones can be made up)
+const address = req => String(req.headers["x-forwarded-for"] || "").split(",").pop().trim() || req.socket.remoteAddress || "";
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on("data", c => { size += c.length; if (size > MAX_BODY) { reject(new Error("too large")); req.destroy(); } else chunks.push(c); });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
-  });
-}
-
-// the labelers' names only (never their labels or progress), for the "Who is labeling?" menu
-function listLabelers() {
-  const out = [];
-  for (const f of fs.readdirSync(ANNOTATIONS)) {
-    const m = /^([a-z0-9_\-]{1,40})_annotations\.json$/.exec(f);
-    if (!m) continue;
-    const saved = readAnnotations(m[1]);
-    out.push({ name: String(saved?.labeler || m[1]), file_name: m[1] });
-  }
-  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-}
-
-async function api(req, res, url) {
-  if (url.pathname === "/api/labelers" && req.method === "GET") return send(res, 200, listLabelers());
-  if (url.pathname === "/api/session" && req.method === "POST") {
-    const { name, create } = JSON.parse(await readBody(req) || "{}");
-    const file = fileName(name);
-    if (!file) return send(res, 400, { error: "Please type a name (letters or digits)." });
-    const saved = readAnnotations(file);
-    if (create && saved) return send(res, 409, { error: `"${saved.labeler || file}" is already a labeler: pick that name from the list, or type a different name.` });
-    const fresh = { labeler: String(name).trim(), file_name: file, schema: SCHEMA, created: new Date().toISOString(), sample: SAMPLE, problems: {} };
-    // a labeler without a file gets their (empty) file right away, so their name is in the menu next time; its
-    // "created" time identifies this file, so saves meant for a deleted one are refused (see PUT)
-    const current = saved || await enqueue(file, () => {
-      const now = readAnnotations(file);
-      if (now) return now;
-      writeAtomic(file, { ...fresh, updated: fresh.created });
-      return readAnnotations(file);
-    });
-    return send(res, 200, { name: current.labeler || fresh.labeler, file_name: file, exists: !!saved, sample: SAMPLE, annotations: current });
-  }
-  const m = /^\/api\/annotations\/([a-z0-9_\-]{1,40})$/.exec(url.pathname);
-  if (m) {
-    const file = m[1];
-    if (req.method === "GET") {
-      const saved = readAnnotations(file);
-      if (!saved) return send(res, 404, { error: "No annotations saved yet." });
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store",
-                           "Content-Disposition": `attachment; filename="${file}_annotations.json"` });
-      return res.end(JSON.stringify(saved, null, 1));
-    }
-    if (req.method === "PUT" || req.method === "POST") {
-      const incoming = JSON.parse(await readBody(req));
-      if (!incoming || typeof incoming !== "object" || typeof incoming.problems !== "object" || incoming.file_name !== file)
-        return send(res, 400, { error: "Not an annotations file for this labeler." });
-      const result = await enqueue(file, () => {
-        const saved = readAnnotations(file);
-        // the file was deleted (or deleted and started again) since this page opened it: do not bring the labels back
-        if (!saved || saved.created !== incoming.created) return null;
-        const merged = merge(saved, incoming);
-        writeAtomic(file, merged);
-        return merged;
-      });
-      if (!result) return send(res, 410, { error: "This labeler's labels were deleted.", deleted: true });
-      return send(res, 200, { ok: true, saved_at: result.updated, done: Object.values(result.problems).filter(e => e.done).length });
-    }
-    if (req.method === "DELETE") {
-      // erased for good: the labeler's file (labels, times, sessions) and any half-written temporary copies of it.
-      // Saves from pages still open for this labeler are refused afterwards (PUT: 410), so nothing comes back.
-      const removed = await enqueue(file, () => {
-        const target = annotationsPath(file);
-        const had = fs.existsSync(target);
-        if (had) fs.unlinkSync(target);
-        for (const f of fs.readdirSync(ANNOTATIONS))
-          if (f.startsWith(`${file}_annotations.json.`) && f.endsWith(".tmp")) fs.unlinkSync(path.join(ANNOTATIONS, f));
-        return had;
-      });
-      if (!removed) return send(res, 404, { error: "No such labeler." });
-      return send(res, 200, { ok: true, deleted: file });
-    }
-  }
-  return send(res, 404, { error: "Unknown request." });
-}
-
-function serveFile(res, file) {
-  fs.readFile(file, (err, bytes) => {
-    if (err) return send(res, 404, "Not found", "text/plain; charset=utf-8");
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
-    res.end(bytes);
   });
 }
 
 http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, "http://localhost");
-    if (url.pathname.startsWith("/api/")) return await api(req, res, url);
-    if (url.pathname === "/data/problems.json") return serveFile(res, DATA_FILE);
-    const rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
-    const file = path.resolve(PUBLIC, rel);
-    if (!file.startsWith(PUBLIC + path.sep)) return send(res, 404, "Not found", "text/plain; charset=utf-8");
-    return serveFile(res, file);
+    // without a password, only this app's own pages may call it, not other websites open in the browser
+    if (ONLY_HERE) {
+      const here = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+      const from = req.headers.origin;
+      if (!here.test(req.headers.host || "") || (from && from !== `http://${req.headers.host}`)) { res.writeHead(403); return res.end("Not allowed."); }
+    }
+    const secure = req.headers["x-forwarded-proto"] === "https";
+    const hasBody = !["GET", "HEAD"].includes(req.method);
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
+    const request = new Request(new URL(req.url.replace(/^\/+/, "/"), "http://localhost"), { method: req.method, headers, body: hasBody ? await readBody(req) : undefined });
+    const r = await handle(request, { password: PASSWORD, secure, address: address(req), asset, store });
+    res.writeHead(r.status, Object.fromEntries(r.headers));
+    res.end(req.method === "HEAD" ? undefined : Buffer.from(await r.arrayBuffer()));
   } catch (e) {
-    return send(res, 400, { error: e.message || "Bad request" });
+    console.error(e.message);
+    if (!res.headersSent) res.writeHead(400);
+    res.end();
   }
-}).listen(PORT, HOST, () => {
-  console.log(`Practice labeling: http://localhost:${PORT}  (${META.n} problems; annotations in ${ANNOTATIONS})`);
-});
+}).listen(PORT, HOST, () => console.log(`Practice labeling: http://localhost:${PORT}  (annotations in ${ANNOTATIONS})`));

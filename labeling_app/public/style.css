@@ -58,6 +58,13 @@ a { color: var(--accent); }
 .tablewrap table { border-collapse: collapse; } .tablewrap td, .tablewrap th { border: 1px solid var(--line); padding: 3px 8px; }
 .choice { display: flex; gap: 8px; margin: 3px 0; } .letter { font-weight: 700; min-width: 22px; }
 .correct { background: var(--ok-soft); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+.earlier { background: var(--soft); border-radius: 10px; padding: 12px 16px; margin: 10px 0 16px; }
+.earlier h3, .this-part { font-size: 15px; margin: 0 0 2px; }
+.earlier h4 { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+.earlier-part + .earlier-part { border-top: 1px solid var(--line); margin-top: 10px; }
+.incomplete { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 14px; }
+.incomplete input { margin-top: 4px; }
+.incomplete.on { background: var(--warn-soft); border-color: var(--warn); }
 h3.sec { font-size: 15px; margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 h3.sec .req { color: var(--muted); font-weight: 400; font-size: 13px; }
 .hint { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
@@ -66,10 +73,18 @@ h3.sec .req { color: var(--muted); font-weight: 400; font-size: 13px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
 .chip { border-radius: 16px; padding: 4px 12px; }
 .order { list-style: none; padding: 0; margin: 0; counter-reset: step; }
-.order li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin: 4px 0; background: var(--accent-soft); border-radius: 8px; }
-.order li::before { counter-increment: step; content: counter(step) "."; font-weight: 700; min-width: 20px; }
-.order li .pname { flex: 1; }
-.order li button { padding: 1px 8px; }
+.order li { display: grid; gap: 6px; padding: 6px 8px; margin: 4px 0; background: var(--accent-soft); border-radius: 8px; }
+.order .step-head { display: flex; align-items: center; gap: 8px; }
+.order .step-head::before { counter-increment: step; content: counter(step) "."; font-weight: 700; min-width: 20px; }
+.order .pname { flex: 1; min-width: 0; }
+.order button { padding: 1px 8px; }
+.order .note { width: 100%; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: inherit; font: inherit; font-size: 14px; }
+.tag { display: inline-block; min-width: 2.2em; text-align: center; font-weight: 700; font-size: 12px; padding: 1px 6px; border-radius: 5px; background: var(--accent); color: var(--card); font-variant-numeric: tabular-nums; }
+.chip .abbr { font-size: 11px; font-weight: 700; color: var(--muted); }
+.sequence { margin: 4px 0 8px; font-size: 15px; }
+.top-list { flex-direction: column; gap: 6px; }
+.top-list label { align-items: baseline; }
+.step-note { display: block; font-weight: 400; margin-top: 2px; }
 .empty { color: var(--muted); font-style: italic; }
 .radios { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .radios label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
@@ -107,3 +122,12 @@ button.danger { background: var(--err); border-color: var(--err); color: var(--c
 .sq.done { background: var(--ok); border-color: var(--ok); }
 .sq.started { background: var(--warn); border-color: var(--warn); }
 .sq.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ties { margin: 4px 0 8px; font-size: 14px; }
+.ties summary { cursor: pointer; color: var(--accent); }
+.ties ol { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+.panel .ties { margin: 0; padding: 10px 16px 14px; }
+.defs .band { margin: 6px 0 0; }
+.defs .band summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.defs .band.this summary { color: var(--accent); }
+.band-note { margin: 0; padding: 10px 16px 0; }
+.gap-note { margin: 4px 0 0; font-style: italic; }
