@@ -970,3 +970,451 @@ def v5_prompts():
     return {"framework": "v5", "system_5": SYSTEM_PROMPT_V5_WRONG, "system_6": SYSTEM_PROMPT_V5_PROBLEM,
             "q5_template": Q5_WRONG_TEMPLATE, "q6_template": Q6_PROBLEM_TEMPLATE,
             "q6_evidence_template": Q6_PROBLEM_EVIDENCE_TEMPLATE}
+
+
+# =====================================================================================================================
+# v6 (label_v6.py): the hand-labeling app's setup, in five prompts
+# =====================================================================================================================
+# The practices, their descriptors by grade band and the rules to break ties come from labeling_app/practices.txt
+# (practices_text.py), the text the human labelers see: seven practices (Math Fact is the seventh), and for each item
+# the descriptors of the band that covers its grade. Each prompt is a fresh single-turn conversation:
+#   1  problem-solving process (PSP): the steps from reading the item to its correct answer, without practices
+#   2  practice steps: the PSP labeled with practice steps; a practice can be used more than once (R1, R2, ...)
+#   3  order and top practice: the practice steps (given grouped by practice) put in order, and the top step
+#   4  student's process, per common wrong answer: how students most likely produced it, against the PSP (no labels)
+#   5  kind of error, per common wrong answer (practice / guess / misunderstood / unsure), and for a practice error the
+#      status of every practice step (knows_how / struggles / unsure: student knows how to, struggles with it, can't tell),
+#      each with a justification
+# Prompts 1 and 4 are about the mathematics only and carry no practice definitions; prompts 2, 3 and 5 carry the
+# definitions block of the item's grade (the system prompt is the same for every item whose grade picks the same bands).
+
+V6_INTRO = ("You are an expert in mathematics assessment. You have years of experience solving test items, deciding "
+            "which mathematical practices each item assesses, and reading students' wrong answers to work out where "
+            "their thinking went wrong.\n\n")
+
+V6_TASK = {
+    2: "Your task: you will be given ONE item from an online k-12 mathematics item bank, its correct answer and its "
+       "problem-solving process (numbered steps). Label the process with practice steps: decide which practice each "
+       "part of the process uses. A practice can be used more than once in one item; each use is its own practice "
+       "step.\n\n",
+    3: "Your task: you will be given ONE item from an online k-12 mathematics item bank, its correct answer, its "
+       "problem-solving process and its practice steps, listed grouped by practice (not in the order a student uses "
+       "them). Put the practice steps in the order a student working on the item uses them, and choose the top "
+       "practice step: the step where the item's difficulty lies.\n\n",
+    4: "Your task: you will be given ONE item from an online k-12 mathematics item bank, its correct answer, its "
+       "correct problem-solving process and ONE wrong answer that several students gave on their first attempt. "
+       "Work out the process students most likely followed to arrive at exactly this wrong answer, and where it "
+       "departs from the correct process.\n\n",
+    5: "Your task: you will be given ONE item from an online k-12 mathematics item bank, its correct answer, its "
+       "correct problem-solving process, its practice steps in the order a student uses them (each with a tag such as "
+       "R1, M1, P1), ONE wrong answer that several students gave on their first attempt, and a reconstruction of how "
+       "students most likely arrived at it. Decide what kind of error the wrong answer is and, for a practice error, "
+       "whether the students can do each practice step or struggle with it.\n\n",
+}
+
+V6_ITEMS = """---
+
+About the items
+
+- A student works on each item alone. Practices that involve other people therefore appear through the item itself: the item shows another person's mathematical thinking (a named student's claim, strategy, answer, work, or a dialogue), and the student responds to it.
+- Figures appear only as text descriptions such as [Image: ...], or as [image] when no description is available. Judge from what the text shows.
+- Answer blanks appear as ____. For multiple-choice items the answer choices are listed. The item's correct answer is given separately, after the item.
+- Some items are a later part of a longer question. They then begin with the earlier part and its correct answer, for context; only the later part is the item.
+
+"""
+
+V6_DEFINITIONS_INTRO = """---
+
+Decide the practices using:
+    - Practice definition: defines what the practice measures
+    - Practice descriptors: non-comprehensive list of descriptions of what the practice could entail, for the item's grade band
+    - Rules to break ties between practices
+Both the definition and the descriptors are important in identifying which practice a step uses.
+
+"""
+
+V6_ANSWER_FORMS = """- Wrong answers are written as the student entered them, in lower case. For multiple-choice items the answer is the text of the chosen option(s); for ordering items it is the items in the student's order, separated by commas. An item with several blanks may have its answers joined by commas."""
+
+V6_RESPONSE = {
+    2: """---
+
+How to respond
+
+{NAMES_LINE}
+
+- Go through the problem-solving process and decide which practice each step uses, by the practice definitions, the descriptors for the item's grade band, and the rules to break ties.
+- A practice step is one use of one practice. Process steps in a row that are one use of the same practice (for example reading a table, then reading a second value from it) form one practice step: list their numbers in "psp_steps". When a practice is used again after a different practice, that is a new practice step, so one practice can appear in several practice steps. One process step can belong to two practice steps when it does two things (for example recalling a formula and computing with it).
+- Give the practice steps the ids S1, S2, S3, ... in the order of the process.
+- "note": what this practice requires in this item, as a short phrase (for example "translate the story into 7 × n = 28"). "why": which part of the practice's definition or descriptors this matches, in 1-2 sentences.
+- Every process step must be in at least one practice step or in "unlabeled_steps", never both. Use "unlabeled_steps" only for steps that need no practice: reading a question that has nothing to interpret, writing down an answer already found, or a computation that is trivial for the item's grade (a one-digit fact, multiplying by 10). Give the reason.
+- Procedural Fluency: a computation or procedure is a Procedural Fluency step when a student of the item's grade could reasonably get it wrong (for example multi-digit or fraction arithmetic, operations with signed numbers, solving an equation, applying a formula). When the item needs nothing but a computation, that computation is Procedural Fluency.
+- Math Fact: a step is Math Fact only when the student must recall a fact the item does not give; using the fact is another practice (see the rules to break ties).
+- There must be at least one practice step.
+
+Respond with exactly one JSON object in this form, and write nothing before or after it:
+
+{
+"practice_steps": [
+  {"id": "S1", "practice": "<practice name>", "psp_steps": [1, 2], "note": "<short phrase>", "why": "<1-2 sentences>"},
+  {"id": "S2", "practice": "<practice name>", "psp_steps": [3], "note": "<...>", "why": "<...>"}
+],
+"unlabeled_steps": [
+  {"step": 4, "why": "<1 sentence>"}
+]
+}""",
+    3: """---
+
+How to respond
+
+{NAMES_LINE}
+
+The order
+- Put every practice step in the order a student working on the item uses it, from the first to the last, and list their ids in "order". Use each id exactly once.
+- Usually this follows the problem-solving process. Turning words, a diagram, a table or a graph into a mathematical form comes before computing with that form; recalling a fact comes before the step that uses it.
+- "order_why": 1-3 sentences on why the steps come in this order.
+
+The top practice step
+- The top practice step is the step where the item's difficulty lies: the step a student who answers the item incorrectly most likely failed at. Give its id in "top_step"; it must be one of the practice steps.
+- Compare what a student of the item's grade could get wrong at each step, and how likely that is. A step is not the top step just because it comes first or last, or because it is the longest.
+- "top_why": 2-4 sentences: where a student is most likely to go wrong, and why the other steps are less likely to cause an incorrect answer.
+
+Respond with exactly one JSON object in this form, and write nothing before or after it:
+
+{
+"order": ["<id>", "<id>"],
+"order_why": "<1-3 sentences>",
+"top_step": "<id>",
+"top_why": "<2-4 sentences>"
+}""",
+    4: """---
+
+How to respond
+
+""" + V6_ANSWER_FORMS + """
+- Work out the process that produces exactly this wrong answer: the calculation or line of reasoning students most likely followed. Prefer the simplest process that produces exactly this answer, and keep it close to the correct process wherever the students' work agrees with it.
+- Write it as numbered steps, like the correct process: "does" says what the students did and "work" shows the mathematics. Where a step is the same as a step of the correct process, say so (for example "same as step 2 of the correct process").
+- "departs_at": the number of the first step of the correct process that the students did not carry out correctly, skipped, or never reached; "none" when no reasonable process produces this answer.
+- "plausible": "yes" when a reasonable process produces exactly this answer; "no" when none does (a random value, an unrelated choice, an answer to a different question). With "no", give the closest process you can, or an empty list.
+- "summary": 1-2 sentences: how students most likely arrived at this answer.
+
+Respond with exactly one JSON object in this form, and write nothing before or after it:
+
+{
+"student_process": [
+  {"step": 1, "does": "<1 sentence: what the students did>", "work": "<the mathematics, or an empty string>"}
+],
+"departs_at": "<the number of a step of the correct process, or none>",
+"plausible": "<yes | no>",
+"summary": "<1-2 sentences>"
+}""",
+    5: """---
+
+How to respond
+
+{NAMES_LINE}
+""" + V6_ANSWER_FORMS + """
+- The reconstruction of the students' process can be wrong: weigh it against the item and the correct process.
+
+The kind of error ("error_type"); choose one:
+- "practice": the students went wrong at one or more of the item's practice steps: for example they read or represented the situation wrongly, modeled the wrong quantity, recalled a fact wrongly or not at all (a Math Fact step), applied a rule where it does not hold, accepted an invalid claim, or slipped in carrying out a procedure.
+- "guess": the answer shows no reasoning that leads to it from the item: a random value, an unrelated choice, or a guess among the choices.
+- "misunderstood": the students misunderstood what the item asks because of the item itself (its wording, its layout, or a missing or unclear figure), not because of a practice: they answered a different question from the one the item intends.
+- "unsure": the answer and the reconstruction do not show which of the above it is.
+- "error_why": 1-3 sentences that justify the choice.
+
+The practice steps (only for a practice error)
+- Give a status for every practice step, in the order given, by its tag:
+  - "knows_how": the student knows how to do it. The wrong answer shows the students carried out this step correctly. A step done correctly on a wrong earlier result still counts (for example, computing correctly with a wrongly set-up equation).
+  - "struggles": the student struggles with it. The students went wrong at this step, or did not do it although it was the step that would have caught or prevented the error (for example, a Justifying and Proving step that checks the result and would have caught a slip in the computation, or a step they skipped by giving an intermediate result as the final answer).
+  - "unsure": can't tell. The wrong answer gives no evidence either way about this step (for example, a step the students never got to only because an earlier step went wrong).
+- At least one step must be "struggles". "why": 1 sentence that justifies each status.
+- For any other kind of error, "steps" is an empty list.
+
+Respond with exactly one JSON object in this form, and write nothing before or after it:
+
+{
+"error_type": "<practice | guess | misunderstood | unsure>",
+"error_why": "<1-3 sentences>",
+"steps": [
+  {"tag": "<the step's tag, e.g. R1>", "status": "<knows_how | struggles | unsure>", "why": "<1 sentence>"}
+]
+}""",
+}
+
+V6_ITEM_HEAD = """Item (grade {GRADE}):
+
+{PROBLEM}
+
+Correct answer: {CORRECT}
+
+Skills the item is tagged with:
+{SKILLS}"""
+
+V6_TEMPLATES = {
+    # prompt 1 has its own head: grade and the skills' names ("Associated Concepts"), no skill codes (label_v6.about_text)
+    1: """Problem ({ABOUT}):
+
+{PROBLEM}
+
+Correct answer: {CORRECT}
+
+Write the problem-solving process: every step a student must take to get from reading this item to the correct answer, in order.""",
+    2: V6_ITEM_HEAD + """
+
+Problem-solving process:
+
+{PSP}
+
+Using the practice definitions, the descriptors for this item's grade band and the rules to break ties, label this process with practice steps. A practice can be used more than once; each use is its own practice step.""",
+    3: V6_ITEM_HEAD + """
+
+Problem-solving process:
+
+{PSP}
+
+Practice steps (grouped by practice, not in the order a student uses them):
+
+{STEPS}
+
+Using the practice definitions, the descriptors for this item's grade band and the rules to break ties, put these practice steps in the order a student working on this item uses them, and choose the top practice step: the step a student who answers incorrectly most likely failed at. Explain both.""",
+    4: V6_ITEM_HEAD + """
+
+Correct problem-solving process:
+
+{PSP}
+
+Wrong answer: {WRONG}
+({COUNT} students gave this answer on their first attempt, {SHARE} of the item's wrong answers.)
+
+Work out the process students most likely followed to arrive at exactly this wrong answer, and where it departs from the correct process.""",
+    5: V6_ITEM_HEAD + """
+
+Correct problem-solving process:
+
+{PSP}
+
+Practice steps, in the order a student uses them:
+
+{STEPS}
+
+Wrong answer: {WRONG}
+({COUNT} students gave this answer on their first attempt, {SHARE} of the item's wrong answers.)
+
+How students most likely arrived at this answer:
+
+{PROCESS}
+
+Decide what kind of error this wrong answer is (practice error, student guessed, misunderstood the question, or can't tell), and justify it. If it is a practice error, say for every practice step, in order, whether the student knows how to do it, struggles with it, or you can't tell, and justify each.""",
+}
+
+V6_WITH_DEFINITIONS = (2, 3, 5)
+
+
+def v6_names_line(names):
+    return "Write the practice names exactly as: " + ", ".join(names) + "."
+
+
+def v6_system(n, names, definitions=None):
+    """System prompt n (1-5) of v6. definitions: practices_text.definitions_block(...) for prompts 2, 3 and 5."""
+    if n == 1:
+        return V6_SYSTEM1
+    if n in V6_WITH_DEFINITIONS:
+        if not definitions:
+            raise ValueError(f"v6 prompt {n} needs the practices' definitions block")
+        middle = V6_ITEMS + V6_DEFINITIONS_INTRO + definitions + "\n"
+    else:
+        middle = V6_ITEMS
+    return (V6_INTRO + V6_TASK[n] + middle + V6_RESPONSE[n].replace("{NAMES_LINE}", v6_names_line(names))
+            + "\n\n" + V6_EXAMPLES[n])
+
+
+# ---------------------------------------------------------------- v6 worked example (in every v6 system prompt)
+# Problem 7859 (Data/Problems.csv row 1880, card 6 of the labeling app's sample), labeled by the research team: the
+# steps R1 → F1 → F2 → P1 → F3 → F4 → P2 → J1, and the most common wrong answer, 169 (18 students), as a practice error
+# at F2 (the Pythagorean theorem recalled as c = a² + b²) and J1 (no check). Each prompt shows the example's input and a
+# good answer, in that prompt's own format. Its own labels in a v6 run follow the example, so compare_v6_hand.js leaves
+# this problem out.
+
+import json as _json
+
+V6_EXAMPLE_PROBLEM_ID = "7859"
+
+_EX_ITEM = """Item (grade 8, from its skill 8.G.B.7):
+
+a and b represent the length of a leg of a right triangle, and c represents the length of its hypotenuse. Find the missing length, given the other two lengths.
+a = 12, b = 5, c =?
+c = ____
+
+Correct answer: 13
+
+Skills the item is tagged with:
+- 8.G.B.7: Apply the Pythagorean Theorem to 2D & 3D FIgures"""
+
+_EX_PSP = {   # answer 1, as in V6_SYSTEM1's example (checked below)
+    "1": "Picture a right triangle with legs a = 12 and b = 5 and the unknown hypotenuse c, and label its sides.",
+    "2": "Recall that the hypotenuse is the longest side of a right triangle, the side opposite the right angle.",
+    "3": "Recall the Pythagorean theorem as a² + b² = c²",
+    "4": "Substitute the values of a and b in the equation: 12² + 5² = c²",
+    "5": "Recall that squaring a number means multiplying by itself",
+    "6": "Square the two numbers and add them: 144 + 25 = c² => 169 = c²",
+    "7": "Recall that taking the square root undoes squaring, so c is the positive square root of c². c = √(c²)",
+    "8": "Solve the equation by square rooting on both sides to get the final value of c = √169",
+    "9": "Check that the answer makes sense: the hypotenuse must be longer than each leg and shorter than their sum. 12 < 13 < (12 + 5)",
+}
+
+_EX_STEPS = [   # answer 2: ids in the order of the process
+    {"id": "S1", "practice": "Representing", "psp_steps": [1], "note": "Draw or conceptualize the triangle and label the sides",
+     "why": "Visualizing and solving a problem using geometry: the student turns the description into a labeled right triangle."},
+    {"id": "S2", "practice": "Math Fact", "psp_steps": [2], "note": "Recall that the hypotenuse is the longest side of a right triangle",
+     "why": "Recalling the definition of a geometric object, the hypotenuse, which the item names but does not explain."},
+    {"id": "S3", "practice": "Math Fact", "psp_steps": [3], "note": "Recall the Pythagorean formula",
+     "why": "Recall the Pythagorean theorem: a fact the item needs but does not state."},
+    {"id": "S4", "practice": "Procedural Fluency", "psp_steps": [4], "note": "Substitute the values in the equation",
+     "why": "Evaluating an expression at given values: putting 12 and 5 in for a and b."},
+    {"id": "S5", "practice": "Math Fact", "psp_steps": [5], "note": "Recall what squaring means",
+     "why": "Recall the meaning of exponents: 12² means 12 × 12."},
+    {"id": "S6", "practice": "Math Fact", "psp_steps": [7], "note": "Recall what square rooting means",
+     "why": "Recall the meaning of square roots: the square root undoes squaring."},
+    {"id": "S7", "practice": "Procedural Fluency", "psp_steps": [6, 8], "note": "Compute the squares, add them, and calculate the square root",
+     "why": "Carrying out operations with exponents and square roots accurately."},
+    {"id": "S8", "practice": "Justifying and Proving", "psp_steps": [9], "note": "Check that the answer makes sense",
+     "why": "Verifying a conclusion: the student checks that 13 can be the hypotenuse of a triangle with legs 12 and 5."},
+]
+_EX_ABBR = {"Representing": "R", "Math Fact": "F", "Procedural Fluency": "P", "Justifying and Proving": "J"}
+_EX_GROUP_ORDER = ["Representing", "Abstracting and Generalizing", "Justifying and Proving", "Mathematical Modeling",
+                   "Collaborative Mathematics", "Procedural Fluency", "Math Fact"]
+
+_EX_WRONG = """Wrong answer: 169
+(18 students gave this answer on their first attempt, 45% of the item's wrong answers.)"""
+
+_EX_PROCESS = {
+    "student_process": [
+        {"step": 1, "does": "Pictured the right triangle with legs 12 and 5 and hypotenuse c (same as step 1 of the correct process).", "work": "legs 12 and 5, hypotenuse c"},
+        {"step": 2, "does": "Took c as the hypotenuse, the side to find (same as step 2 of the correct process).", "work": ""},
+        {"step": 3, "does": "Used the theorem without the square on c: c equals the sum of the squares of the legs.", "work": "c = a² + b²"},
+        {"step": 4, "does": "Substituted the legs.", "work": "c = 12² + 5²"},
+        {"step": 5, "does": "Squared and added correctly, and gave the sum as c.", "work": "144 + 25 = 169"},
+    ],
+    "departs_at": 3,
+    "plausible": "yes",
+    "summary": "Students used c = a² + b² instead of c² = a² + b², so they never took the square root and gave 169, the value of c².",
+}
+
+_EX_ERROR = {
+    "error_type": "practice",
+    "error_why": "The students labeled the triangle, substituted and squared correctly, but recalled the Pythagorean theorem as c = a² + b² (a Math Fact step) and did not check a result that is far too long for a hypotenuse.",
+    "steps": [
+        {"tag": "R1", "status": "knows_how", "why": "They took 12 and 5 as the legs and c as the hypotenuse."},
+        {"tag": "F1", "status": "knows_how", "why": "They treated c as the side opposite the right angle, the one built from the two legs."},
+        {"tag": "F2", "status": "struggles", "why": "They used c = a² + b² instead of c² = a² + b²."},
+        {"tag": "P1", "status": "knows_how", "why": "They put 12 and 5 in for the legs correctly."},
+        {"tag": "F3", "status": "knows_how", "why": "They squared 12 and 5 correctly (144 and 25)."},
+        {"tag": "F4", "status": "unsure", "why": "With the wrong formula they never took a square root, so there is no evidence about it."},
+        {"tag": "P2", "status": "unsure", "why": "The squares and the sum are right, but the square root was never taken, so the whole computation can't be judged."},
+        {"tag": "J1", "status": "struggles", "why": "A check would have shown that 169 is far longer than 12 + 5 = 17, which no hypotenuse can be."},
+    ],
+}
+
+
+def _ex_lines(steps):
+    return "\n".join(f"{s['step']}. {s['does']}" + (f" [{s['work']}]" if s["work"] else "") for s in steps)
+
+
+def _ex_nums(ns):
+    return ("process step " if len(ns) == 1 else "process steps ") + ", ".join(map(str, ns))
+
+
+def _ex_json(obj):
+    return _json.dumps(obj, ensure_ascii=False, indent=1)
+
+
+def _ex_tagged():
+    count, out = {}, []
+    for s in _EX_STEPS:
+        a = _EX_ABBR[s["practice"]]
+        count[a] = count.get(a, 0) + 1
+        out.append({**s, "tag": f"{a}{count[a]}"})
+    return out
+
+
+_EX_PSP_TEXT = "\n".join(f"{k}. {v}" for k, v in _EX_PSP.items())
+_EX_GROUPED = "\n".join(f"- {s['id']}: {s['practice']} ({_ex_nums(s['psp_steps'])}). Requires: {s['note']}. Why: {s['why']}"
+                        for p in _EX_GROUP_ORDER for s in _EX_STEPS if s["practice"] == p)
+_EX_ORDERED = "\n".join(f"- {s['tag']}: {s['practice']} ({_ex_nums(s['psp_steps'])}). Requires: {s['note']}" for s in _ex_tagged())
+_EX_PROCESS_TEXT = (_ex_lines(_EX_PROCESS["student_process"]) + "\nDeparts from the correct process at step 3."
+                    + "\nA reasonable process produces this answer: yes.\nSummary: " + _EX_PROCESS["summary"])
+_EX_INTRO = ("---\n\nExample: the input for a different item, and a good answer to it. Follow its form and level of detail, "
+             "but work out your own item's steps, practices and statuses from your item; do not copy the example's.\n\n"
+             "Input:\n\n")
+
+V6_EXAMPLES = {
+    2: _EX_INTRO + _EX_ITEM + "\n\nProblem-solving process:\n\n" + _EX_PSP_TEXT + "\n\nAnswer:\n\n"
+       + _ex_json({"practice_steps": _EX_STEPS, "unlabeled_steps": []}),
+    3: _EX_INTRO + _EX_ITEM + "\n\nProblem-solving process:\n\n" + _EX_PSP_TEXT
+       + "\n\nPractice steps (grouped by practice, not in the order a student uses them):\n\n" + _EX_GROUPED + "\n\nAnswer:\n\n"
+       + _ex_json({"order": [s["id"] for s in _EX_STEPS],
+                   "order_why": "The student first pictures and labels the triangle, recalls what the hypotenuse is and the theorem, substitutes, recalls what squaring and square roots mean as the computation needs them, computes, and checks the result last.",
+                   "top_step": "S3",
+                   "top_why": "Most students who miss this item recall the Pythagorean theorem wrongly, for example as c = a² + b², which gives 169, or add the legs, which gives 17. The substitution and the arithmetic are routine for grade 8 (144 + 25 = 169, √169 = 13), and the check only matters once an error has been made."}),
+    4: _EX_INTRO + _EX_ITEM + "\n\nCorrect problem-solving process:\n\n" + _EX_PSP_TEXT + "\n\n" + _EX_WRONG + "\n\nAnswer:\n\n"
+       + _ex_json(_EX_PROCESS),
+    5: _EX_INTRO + _EX_ITEM + "\n\nCorrect problem-solving process:\n\n" + _EX_PSP_TEXT
+       + "\n\nPractice steps, in the order a student uses them:\n\n" + _EX_ORDERED + "\n\n" + _EX_WRONG
+       + "\n\nHow students most likely arrived at this answer:\n\n" + _EX_PROCESS_TEXT + "\n\nAnswer:\n\n" + _ex_json(_EX_ERROR),
+}
+
+
+# ---------------------------------------------------------------- v6 prompt 1 (PSP), as written by the user (2026-12-18, revised 2026-12-28)
+# A system prompt of its own: no shared intro, no practice definitions. The answer is {"1": "<step>", "2": ...}
+# (common.check_v6_psp). The one-shot example is problem 7859; its process is _EX_PSP, which prompts 2-5's examples use.
+
+V6_SYSTEM1 = """You are a Math teacher. You have years of experience solving math problems.
+Your task is to analyze a given math Problem and the Concepts associated with it, to generate a step-by-step problem solving process for that question.
+Any student who works through all steps must get the correct answer.
+The steps you generate must be at the associated Grade level for the Problem.
+
+# About the Problem
+- Figures appear only as text descriptions such as [Image: ...], or as [image] when no description is available. Judge from what the text shows.
+- Answer blanks appear as ____. For multiple-choice, multi-select items and ordering questions, the answer choices are listed. The item's correct answer is given separately, after the item.
+- Some items are a later part of a problem set. It is given with the earlier parts and its correct answer for context. You are only supposed to write the problem solving process for the current problem.
+
+### Guidelines
+- Write the process a careful student follows to get the correct answer, from reading the problem to giving the answer, as numbered steps.
+- Include every step the item needs, even short or routine ones, so that other students' wrong answers can later be compared with the process step by step.
+- Do not add steps the item does not need.
+- For every step, show the mathematics of the step if appropriate (for example "3 × 9 = 27", "area = length × width", "the third bar reaches 12").
+
+### Output format
+Respond with exactly one JSON object in this form, and write nothing before or after it. Each key in the object is the step number, and each value is the step content.
+{
+  "1": "...",
+  "2": "...",
+  "3": "...",
+  ...
+}
+
+
+## One-shot Example
+
+Problem (Grade 8, Associated Concepts: "Apply the Pythagorean Theorem to 2D & 3D Figures"):
+
+a and b represent the length of a leg of a right triangle, and c represents the length of its hypotenuse. Find the missing length, given the other two lengths.
+a = 12, b = 5, c =?
+c = ____
+
+Correct answer: 13
+
+### Example Output:
+{
+  "1": "Picture a right triangle with legs a = 12 and b = 5 and the unknown hypotenuse c, and label its sides.",
+  "2": "Recall that the hypotenuse is the longest side of a right triangle, the side opposite the right angle.",
+  "3": "Recall the Pythagorean theorem as a² + b² = c²",
+  "4": "Substitute the values of a and b in the equation: 12² + 5² = c²",
+  "5": "Recall that squaring a number means multiplying by itself",
+  "6": "Square the two numbers and add them: 144 + 25 = c² => 169 = c²",
+  "7": "Recall that taking the square root undoes squaring, so c is the positive square root of c². c = √(c²)",
+  "8": "Solve the equation by square rooting on both sides to get the final value of c = √169",
+  "9": "Check that the answer makes sense: the hypotenuse must be longer than each leg and shorter than their sum. 12 < 13 < (12 + 5)"
+}"""
+
+assert _json.loads(V6_SYSTEM1.split("### Example Output:\n", 1)[1]) == _EX_PSP, "V6_SYSTEM1's example must match _EX_PSP"

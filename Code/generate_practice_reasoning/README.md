@@ -269,3 +269,42 @@ Results land in the repository as on the GB300, and runs resume. Replace `ALLOCA
 - `V5_PUSH=0` in a job file turns the push off. `V5_PUSH_ROW_LOGS=0` leaves the per-row logs out of the commit.
 
 The push needs a one-time setup on the login node: `git-lfs` on `PATH`, `user.name` and `user.email` set in the clone, and a GitHub token saved with `git config credential.helper store`. A batch job cannot type a password, and `GIT_TERMINAL_PROMPT=0` makes it fail rather than hang.
+
+## v6: the labeling app's setup (`label_v6.py`, five prompts)
+
+The LLM labels in the same form as the hand-labeling app (`labeling_app/`). They use the same practice text, `labeling_app/practices.txt`, read by `practices_text.py`; editing that file changes the app and the prompts together. That text has:
+- seven practices, Math Fact being the seventh;
+- the descriptors of the grade band that covers the item's grade, which is the grade of its first skill code;
+- the rules to break ties.
+
+| # | Prompt | Runs once per | Gives |
+|---|---|---|---|
+| 1 | Problem-solving process (PSP) | problem | numbered steps from reading the item to its correct answer |
+| 2 | Practice steps | problem | the PSP labeled with practice steps; a practice can be used more than once |
+| 3 | Order and top step | problem | the order of the steps, given grouped by practice, and the top step; the steps are then tagged R1, R2, M1, P1, ... as in the app |
+| 4 | Students' process | common wrong answer | how students most likely got the answer, against the PSP (no practice labels) |
+| 5 | Kind of error | common wrong answer | practice / guess / misunderstood / unsure, with a justification; for a practice error, each step marked `knows_how` (student knows how to), `struggles` (student struggles with it) or `unsure` (can't tell), each with a justification, as in the app (schema 4) |
+
+**Choosing the problems with `--rows`:**
+- `sample`: the app's 100 problems.
+- `all`: every problem.
+- A list of row numbers or ranges.
+
+**The wrong answers:**
+- By default, those given by 2+ students on their first try without help.
+- `--wrong-answers app` (with `--rows sample`) uses the app's own list instead.
+
+**Outputs:**
+- **`Data/Problems.csv` columns:** `<prefix>_psp`, `_steps`, `_sequence`, `_top_tag`, `_top_practice`, `_top_practice_reasoning` and `_reasoning`. `_reasoning` keeps the flat `practices_used` list, so the older analysis scripts still run; they leave out Math Fact.
+- **`Data/wrong_answer_diagnosis_<prefix>.csv`:** one line per diagnosed wrong answer.
+
+**On the A100,** with `run_qwen4_v6_a100.sh` (Qwen4-35B-A3B):
+```bash
+SMOKE=1 bash run_qwen4_v6_a100.sh S                       # 6 problems, into runs/smoke_qwen4_35b_v6/
+nohup bash run_qwen4_v6_a100.sh S > qwen4_v6.log 2>&1 &   # the app's 100 problems
+nohup bash run_qwen4_v6_a100.sh A > qwen4_v6.log 2>&1 &   # all problems (skips rows already done)
+```
+
+**Comparing with the hand labels (Node, on Windows, from the repo root):**
+- `node Code/generate_practice_reasoning/tools/v6_to_annotations.js qwen4_35b_v6` writes the LLM labels as an app annotation file.
+- `node Code/generate_practice_reasoning/tools/compare_v6_hand.js qwen4_35b_v6` prints how often the LLM and each labeler agree, and how often the labelers agree with each other.

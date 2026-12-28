@@ -22,7 +22,9 @@ from common import now, sha256
 
 THINK_RE = re.compile(r"^\s*<think>(.*?)</think>\s*", re.S)
 SYSTEM_NAMES = {1: "SYSTEM_PROMPT_1", 2: "SYSTEM_PROMPT_2", 3: "SYSTEM_PROMPT_3", 4: "SYSTEM_PROMPT_4",
-                5: "SYSTEM_PROMPT_V5_WRONG", 6: "SYSTEM_PROMPT_V5_PROBLEM"}
+                5: "SYSTEM_PROMPT_V5_WRONG", 6: "SYSTEM_PROMPT_V5_PROBLEM",
+                11: "SYSTEM_PROMPT_V6_1_PSP", 12: "SYSTEM_PROMPT_V6_2_STEPS", 13: "SYSTEM_PROMPT_V6_3_ORDER_TOP",
+                14: "SYSTEM_PROMPT_V6_4_STUDENT_PROCESS", 15: "SYSTEM_PROMPT_V6_5_ERROR"}
 
 
 def split_think(text):

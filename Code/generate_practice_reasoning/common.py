@@ -62,7 +62,7 @@ def load_prompts(framework="standard", chapter_path=None):
             "q4_template": P.Q4_TEMPLATE}
 
 
-PLACEHOLDER_RE = re.compile(r"\{(PROBLEM|PRACTICES|ANALYSIS|CORRECT|WRONG|COUNT|SHARE|SKILLS|EVIDENCE|COVERAGE)\}")
+PLACEHOLDER_RE = re.compile(r"\{(PROBLEM|PRACTICES|ANALYSIS|CORRECT|WRONG|COUNT|SHARE|SKILLS|EVIDENCE|COVERAGE|GRADE|PSP|STEPS|PROCESS|ABOUT)\}")
 
 
 def fill(template, **values):
@@ -595,6 +595,184 @@ def check_v5_problem(obj, skill_codes, has_evidence):
     flat = [{"order": i, "practice": p, "why": seen_items[p]["why"], "likely_errors": seen_items[p]["likely_errors"]}
             for i, p in enumerate(used, 1)]
     return {"ordering": used, "practices_used": flat, "skill_practices": per_skill}
+
+
+# ---------------------------------------------------------------- v6 answers (label_v6.py; prompts.V6_RESPONSE)
+
+V6_ERROR_TYPES = ("practice", "guess", "misunderstood", "unsure")    # the labeling app's kinds of error
+V6_STEP_STATUS = ("knows_how", "struggles", "unsure")   # the app's statuses of a practice step (schema 4): student knows how to / struggles with / can't tell
+
+
+def _step_number(value):
+    """A step number written as 3 or "3"; None otherwise."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def _v6_steps(steps, where, allow_empty=False):
+    """A numbered list of {"step", "does", "work"} (prompt 4)."""
+    if not isinstance(steps, list) or (not steps and not allow_empty):
+        raise ValueError(f"{where}: \"steps\" must be a non-empty list")
+    out = []
+    for i, s in enumerate(steps, 1):
+        if not isinstance(s, dict):
+            raise ValueError(f"{where}: step {i} must be an object")
+        if _step_number(s.get("step")) != i:
+            raise ValueError(f"{where}: the steps must be numbered 1, 2, 3, ...; step {i} has {s.get('step')!r}")
+        _why(s, f"{where} step {i}", "does")
+        out.append({"step": i, "does": s["does"].strip(), "work": _text_field(s, "work", f"{where} step {i}")})
+    return out
+
+
+def check_v6_psp(obj):
+    """Answer 1, the problem-solving process: {"1": "<step>", "2": "<step>", ...}, the keys numbered 1, 2, 3, ... in
+    order, each value a non-empty string. Returns {"steps": [{"step": n, "text": "..."}]}."""
+    if not isinstance(obj, dict) or not obj:
+        raise ValueError("answer 1: the answer must be a non-empty JSON object {\"1\": \"...\", \"2\": \"...\", ...}")
+    steps = []
+    for i, (k, v) in enumerate(obj.items(), 1):
+        if _step_number(k) != i:
+            raise ValueError(f"answer 1: the keys must be the step numbers 1, 2, 3, ... in order; key {i} is {k!r}")
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            v = str(v)
+        if not isinstance(v, str) or not v.strip():
+            raise ValueError(f"answer 1: step {i} must be a non-empty string")
+        steps.append({"step": i, "text": " ".join(v.split())})
+    return {"steps": steps}
+
+
+def _v6_practice(name, names):
+    t = " ".join(str(name or "").split()).lower()
+    return next((n for n in names if n.lower() == t), None)
+
+
+def check_v6_practice_steps(obj, n_psp, names):
+    """Answer 2, the practice steps. Every process step 1..n_psp is in at least one practice step or in
+    "unlabeled_steps", never both. Returns {"steps": [{id, practice, psp_steps, note, why}], "unlabeled": [...]}."""
+    ps = obj.get("practice_steps")
+    if not isinstance(ps, list) or not ps:
+        raise ValueError("answer 2: \"practice_steps\" must be a non-empty list")
+    steps, ids, covered = [], set(), set()
+    for i, s in enumerate(ps, 1):
+        where = f"answer 2 practice step {i}"
+        if not isinstance(s, dict):
+            raise ValueError(f"{where} must be an object")
+        sid = str(s.get("id") or "").strip()
+        if not sid:
+            raise ValueError(f"{where}: \"id\" is missing")
+        if sid in ids:
+            raise ValueError(f"answer 2: the id {sid} is used twice")
+        ids.add(sid)
+        practice = _v6_practice(s.get("practice"), names)
+        if not practice:
+            raise ValueError(f"{where}: \"practice\" must be one of {', '.join(names)}, got {s.get('practice')!r}")
+        nums = s.get("psp_steps")
+        if not isinstance(nums, list) or not nums:
+            raise ValueError(f"{where}: \"psp_steps\" must be a non-empty list of process step numbers")
+        nums = [_step_number(x) for x in nums]
+        if any(x is None or x < 1 or x > n_psp for x in nums):
+            raise ValueError(f"{where}: \"psp_steps\" must hold step numbers from 1 to {n_psp}")
+        covered.update(nums)
+        _why(s, where, "note")
+        _why(s, where, "why")
+        steps.append({"id": sid, "practice": practice, "psp_steps": sorted(set(nums)), "note": s["note"].strip(),
+                      "why": s["why"].strip()})
+    unl = obj.get("unlabeled_steps") or []
+    if not isinstance(unl, list):
+        raise ValueError("answer 2: \"unlabeled_steps\" must be a list")
+    unlabeled = []
+    for j, u in enumerate(unl, 1):
+        where = f"answer 2 unlabeled step {j}"
+        if not isinstance(u, dict):
+            raise ValueError(f"{where} must be an object")
+        n = _step_number(u.get("step"))
+        if n is None or n < 1 or n > n_psp:
+            raise ValueError(f"{where}: \"step\" must be a step number from 1 to {n_psp}")
+        if n in covered:
+            raise ValueError(f"answer 2: process step {n} is both in a practice step and in \"unlabeled_steps\"")
+        _why(u, where, "why")
+        unlabeled.append({"step": n, "why": u["why"].strip()})
+    missing = sorted(set(range(1, n_psp + 1)) - covered - {u["step"] for u in unlabeled})
+    if missing:
+        raise ValueError(f"answer 2: process step(s) {', '.join(map(str, missing))} are in no practice step and not "
+                         f"in \"unlabeled_steps\"")
+    return {"steps": steps, "unlabeled": unlabeled}
+
+
+def check_v6_order_top(obj, ids):
+    """Answer 3: "order" is a permutation of the practice step ids, "top_step" one of them. Returns
+    {"order": [...], "top_step"}."""
+    order = obj.get("order")
+    if not isinstance(order, list) or not all(isinstance(x, str) for x in order):
+        raise ValueError("answer 3: \"order\" must be a list of practice step ids")
+    order = [x.strip() for x in order]
+    if sorted(order) != sorted(ids):
+        raise ValueError(f"answer 3: \"order\" must list each of the ids {', '.join(ids)} exactly once, got "
+                         f"{', '.join(order)}")
+    _why(obj, "answer 3", "order_why")
+    top = str(obj.get("top_step") or "").strip()
+    if top not in ids:
+        raise ValueError(f"answer 3: \"top_step\" must be one of {', '.join(ids)}, got {obj.get('top_step')!r}")
+    _why(obj, "answer 3", "top_why")
+    return {"order": order, "top_step": top}
+
+
+def check_v6_student_process(obj, n_psp):
+    """Answer 4, the students' process. Returns {"steps", "departs_at" (a step number or None), "plausible"}."""
+    plausible = str(obj.get("plausible") or "").strip().lower()
+    if plausible not in ("yes", "no"):
+        raise ValueError(f"answer 4: \"plausible\" must be yes or no, got {obj.get('plausible')!r}")
+    proc = obj.get("student_process")
+    if proc is None and plausible == "no":
+        proc = []
+    steps = _v6_steps(proc, "answer 4", allow_empty=plausible == "no")
+    d = obj.get("departs_at")
+    departs = None if str(d).strip().lower() in ("none", "") or d is None else _step_number(d)
+    if departs is None and str(d).strip().lower() not in ("none", "", "null"):
+        raise ValueError(f"answer 4: \"departs_at\" must be a step number of the correct process or none, got {d!r}")
+    if departs is not None and not 1 <= departs <= n_psp:
+        raise ValueError(f"answer 4: \"departs_at\" must be from 1 to {n_psp} (or none), got {departs}")
+    _why(obj, "answer 4", "summary")
+    return {"steps": steps, "departs_at": departs, "plausible": plausible == "yes"}
+
+
+def check_v6_error(obj, tags):
+    """Answer 5: the kind of error and, for a practice error, a status for every step tag in order, at least one
+    marked "struggles". Steps given for another kind of error are dropped. Returns {"error_type", "statuses": [(tag, status)],
+    "struggles_tags": [...]}."""
+    et = str(obj.get("error_type") or "").strip().lower()
+    if et not in V6_ERROR_TYPES:
+        raise ValueError(f"answer 5: \"error_type\" must be one of {', '.join(V6_ERROR_TYPES)}, got {obj.get('error_type')!r}")
+    _why(obj, "answer 5", "error_why")
+    if et != "practice":
+        return {"error_type": et, "statuses": [], "struggles_tags": []}
+    steps = obj.get("steps")
+    if not isinstance(steps, list) or len(steps) != len(tags):
+        raise ValueError(f"answer 5: a practice error needs \"steps\" with one entry per practice step "
+                         f"({', '.join(tags)}), in order")
+    statuses = []
+    for want, s in zip(tags, steps):
+        if not isinstance(s, dict):
+            raise ValueError(f"answer 5: step {want} must be an object")
+        tag = "".join(str(s.get("tag") or "").split()).upper()
+        if tag != want.upper():
+            raise ValueError(f"answer 5: the steps must be {', '.join(tags)} in this order; got {s.get('tag')!r} "
+                             f"where {want} should be")
+        st = str(s.get("status") or "").strip().lower().replace(" ", "_").replace("-", "_")
+        if st not in V6_STEP_STATUS:
+            raise ValueError(f"answer 5: the status of {want} must be one of {', '.join(V6_STEP_STATUS)}, got "
+                             f"{s.get('status')!r}")
+        _why(s, f"answer 5 step {want}", "why")
+        statuses.append((want, st))
+    struggles = [t for t, st in statuses if st == "struggles"]
+    if not struggles:
+        raise ValueError("answer 5: a practice error needs at least one step marked struggles (a step the students struggle with)")
+    return {"error_type": et, "statuses": statuses, "struggles_tags": struggles}
 
 
 # ---------------------------------------------------------------- run directory and row logs
