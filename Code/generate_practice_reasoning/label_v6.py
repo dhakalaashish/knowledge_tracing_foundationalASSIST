@@ -67,7 +67,7 @@ from label_v5 import add_attempt, call_batch, load_records, new_part, reopen
 DEFAULT_WRONG = os.path.join(common.REPO_ROOT, "Results", "practice_analysis", "common_wrong_answers.csv")
 DEFAULT_SAMPLE = os.path.join(common.REPO_ROOT, "labeling_app", "public", "data", "problems.json")
 SUFFIXES = ["psp", "steps", "sequence", "top_tag", "top_practice", "top_practice_reasoning", "reasoning"]
-LOCKED_KEYS = ["provider", "model", "system_templates_sha256", "user_templates_sha256", "practices_sha256", "params",
+LOCKED_KEYS = ["provider", "model", "practices_sha256", "params",
                "min_students", "wrong_answers_source"]
 STEP = {1: 11, 2: 12, 3: 13, 4: 14, 5: 15}   # providers.SYSTEM_NAMES
 OPEN = ("pending", "pending_retry")
@@ -303,25 +303,32 @@ def tag_steps(steps, order, top_id, abbr):
 # ---------------------------------------------------------------- run settings and logs
 
 def run_config(args, P, items, provider_desc):
+    """The run's settings. Only the prompts this run can send (1..--until) are recorded and locked, each by its own
+    hash (prompt_sha256), so a prompt-1-only run is not tied to the text of prompts 2-5."""
     sha = common.sha256
-    st = P.system_templates()
+    ns = range(1, args.until + 1)
+    st = {str(n): t for n, t in P.system_templates().items() if n in ns}   # str keys, as they read back from JSON
+    ut = {str(n): t for n, t in P.templates.items() if n in ns}
     for it in items.values():               # every band choice of these rows, so the manifest has their full text
         for n in PR.V6_WITH_DEFINITIONS:
-            P.system(n, it["grade"])
-    systems = {f"prompt_{n}": P.fixed[n] for n in (1, 4)}
+            if n in ns:
+                P.system(n, it["grade"])
+    systems = {f"prompt_{n}": P.fixed[n] for n in (1, 4) if n in ns}
     for key, d in P.by_band.items():
         for n, text in d.items():
-            systems[f"prompt_{n} [{key}]"] = text
+            if n in ns:
+                systems[f"prompt_{n} [{key}]"] = text
     practices_raw = P.spec["text"]
     wrong_src = "app" if args.app_wrong else os.path.relpath(args.wrong_answers, common.REPO_ROOT)
     return {
         "provider": args.provider, "model": args.model, "column_prefix": args.column_prefix, "framework": "v6",
         "system_templates": st, "system_templates_sha256": sha(json.dumps(st, sort_keys=True, ensure_ascii=False)),
-        "user_templates": P.templates,
-        "user_templates_sha256": sha(json.dumps(P.templates, sort_keys=True, ensure_ascii=False)),
+        "user_templates": ut,
+        "user_templates_sha256": sha(json.dumps(ut, sort_keys=True, ensure_ascii=False)),
+        "prompt_sha256": {n: sha(json.dumps([st[n], ut[n]], ensure_ascii=False)) for n in st},
         "system_prompts": systems,
         "practices_file": os.path.relpath(args.practices_file, common.REPO_ROOT),
-        "practices_sha256": sha(practices_raw),
+        "practices_sha256": sha(practices_raw) if args.until >= 2 else None,   # prompt 1 does not use practices.txt
         "params": provider_desc["params"], "min_students": None if args.app_wrong else args.min_students,
         "wrong_answers_source": wrong_src,
         "wrong_answers_sha256": sha(common.read_text(args.sample_file if args.app_wrong else args.wrong_answers)),
@@ -344,15 +351,23 @@ def check_manifest(args, config):
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-        diff = [k for k in LOCKED_KEYS if old["config"].get(k) != config.get(k)]
+        oc = old["config"]
+        diff = [k for k in LOCKED_KEYS if oc.get(k) != config.get(k) and None not in (oc.get(k), config.get(k))]
+        old_p = oc.get("prompt_sha256", {})
+        diff += [f"the text of prompt {n}" for n, h in config["prompt_sha256"].items() if n in old_p and old_p[n] != h]
         if diff and not args.force:
             sys.exit(f"Settings differ from {path} in: {', '.join(diff)}.\n"
                      f"Use another --column-prefix (new columns), or --force to continue anyway.")
         if diff:
             old.setdefault("config_changes", []).append({"at": common.now(), "changed": diff, "config": config})
-        known = old["config"].setdefault("system_prompts", {})
+        known = oc.setdefault("system_prompts", {})
         for k, v in config["system_prompts"].items():
             known.setdefault(k, v)
+        for k in ("prompt_sha256", "system_templates", "user_templates"):   # prompts this run adds (a higher --until)
+            for n, v in config[k].items():
+                oc.setdefault(k, {}).setdefault(n, v)
+        if oc.get("practices_sha256") is None:
+            oc["practices_sha256"] = config["practices_sha256"]
         common.write_json_atomic(path, old)
         return
     common.write_json_atomic(path, {"created_at": common.now(), "config": config,
@@ -591,35 +606,36 @@ def write_outputs(args):
                         break
     print(f"{len(failed)} problems failed all attempts of prompt 1, 2 or 3 ({fpath}); {n_items} wrong answers failed "
           f"prompt 4 or 5 ({ipath})", flush=True)
-    out = args.diagnosis_out or os.path.join(common.REPO_ROOT, "Data", f"wrong_answer_diagnosis_{args.column_prefix}.csv")
-    head = ["row", "problem_id", "problem_type", "rank", "wrong_answer", "students", "share_of_wrong", "practice_prefix",
-            "error_type", "error_why", "step_statuses", "struggles_tags", "first_struggles_practice", "departs_at", "plausible",
-            "student_process", "summary", "sequence", "diagnosis_json", "diagnosed_by"]
-    n = 0
-    with open(out, "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow(head)
-        for rec in sorted(recs, key=lambda r: r["row"]):
-            if st(rec["p3"]) != "ok":
-                continue
-            t = rec["p3"]["final"]["checked"]
-            practice_of = {s["tag"]: s["practice"] for s in t["steps"]}
-            for key in sorted(rec["wrong"]):
-                x = rec["wrong"][key]
-                if st(x["p5"]) != "ok":
+    if args.until >= 5:                       # the diagnosis CSV only when prompt 5 runs (not for --until 1-4)
+        out = args.diagnosis_out or os.path.join(common.REPO_ROOT, "Data", f"wrong_answer_diagnosis_{args.column_prefix}.csv")
+        head = ["row", "problem_id", "problem_type", "rank", "wrong_answer", "students", "share_of_wrong", "practice_prefix",
+                "error_type", "error_why", "step_statuses", "struggles_tags", "first_struggles_practice", "departs_at", "plausible",
+                "student_process", "summary", "sequence", "diagnosis_json", "diagnosed_by"]
+        n = 0
+        with open(out, "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            w.writerow(head)
+            for rec in sorted(recs, key=lambda r: r["row"]):
+                if st(rec["p3"]) != "ok":
                     continue
-                c, p4 = x["p5"]["final"]["checked"], x["p4"]["final"]["checked"]
-                statuses = " ".join(f"{tag}:{s}" for tag, s in c["statuses"])
-                process = " | ".join(f"{s['step']}. {s['does']}" + (f" [{s['work']}]" if s["work"] else "")
-                                     for s in p4["steps"])
-                diag = {"student_process": x["p4"]["final"]["answer_json"], "error": x["p5"]["final"]["answer_json"]}
-                w.writerow([rec["row"], rec["problem_id"], rec["problem_type"], x["rank"], x["wrong_answer"],
-                            x["students"], x["share"], args.column_prefix, c["error_type"], c["error_why"], statuses,
-                            " ".join(c["struggles_tags"]), practice_of[c["struggles_tags"][0]] if c["struggles_tags"] else "",
-                            p4["departs_at"] or "none", "yes" if p4["plausible"] else "no", process, p4["summary"],
-                            t["sequence"], json.dumps(diag, ensure_ascii=False), args.column_prefix])
-                n += 1
-    print(f"Wrote {n} diagnosed wrong answers to {out}", flush=True)
+                t = rec["p3"]["final"]["checked"]
+                practice_of = {s["tag"]: s["practice"] for s in t["steps"]}
+                for key in sorted(rec["wrong"]):
+                    x = rec["wrong"][key]
+                    if st(x["p5"]) != "ok":
+                        continue
+                    c, p4 = x["p5"]["final"]["checked"], x["p4"]["final"]["checked"]
+                    statuses = " ".join(f"{tag}:{s}" for tag, s in c["statuses"])
+                    process = " | ".join(f"{s['step']}. {s['does']}" + (f" [{s['work']}]" if s["work"] else "")
+                                         for s in p4["steps"])
+                    diag = {"student_process": x["p4"]["final"]["answer_json"], "error": x["p5"]["final"]["answer_json"]}
+                    w.writerow([rec["row"], rec["problem_id"], rec["problem_type"], x["rank"], x["wrong_answer"],
+                                x["students"], x["share"], args.column_prefix, c["error_type"], c["error_why"], statuses,
+                                " ".join(c["struggles_tags"]), practice_of[c["struggles_tags"][0]] if c["struggles_tags"] else "",
+                                p4["departs_at"] or "none", "yes" if p4["plausible"] else "no", process, p4["summary"],
+                                t["sequence"], json.dumps(diag, ensure_ascii=False), args.column_prefix])
+                    n += 1
+        print(f"Wrote {n} diagnosed wrong answers to {out}", flush=True)
     if args.no_merge:
         return
     values = {r["row"]: (r["problem_id"], csv_values(r)) for r in recs if st(r["p1"]) == "ok"}
