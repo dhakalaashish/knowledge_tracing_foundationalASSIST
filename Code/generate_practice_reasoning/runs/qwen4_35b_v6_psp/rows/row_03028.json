@@ -1,0 +1,255 @@
+{
+  "row": 3028,
+  "problem_id": "178225",
+  "problem_text": "Tyler claims that if two triangles each have a side length of 11 units and a side length of 8 units, and also an angle measuring 100 degrees, they must be identical to each other. Do you agree?\n\nAnswer choices:\nA. Yes || No",
+  "problem_type": "Multiple Choice (select 1)",
+  "correct": "No",
+  "skills": [
+    {
+      "code": "7.G.A.2",
+      "name": "Draw Geometric Shapes & Unique Triangles"
+    }
+  ],
+  "grade": 7,
+  "grade_code": "7.G.A.2",
+  "provider": "openai",
+  "model": "Qwen/Qwen4-35B-A3B-FP8",
+  "column_prefix": "qwen4_35b_v6_psp",
+  "generation_params": {
+    "base_url": "http://localhost:8012/v1",
+    "max_completion_tokens": 32768,
+    "temperature": 1.0,
+    "reasoning_effort": null,
+    "extra_body": {
+      "chat_template_kwargs": {
+        "reasoning_effort": "high"
+      },
+      "top_k": 20,
+      "top_p": 0.95,
+      "min_p": 0.0
+    }
+  },
+  "p1": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "call": {
+          "step": 11,
+          "system_prompt": {
+            "name": "SYSTEM_PROMPT_V6_1_PSP",
+            "sha256": "f68aadc3b689f96ccd2c5615ff03da46ed9e51a5dff2bf3e51711700ddd78341"
+          },
+          "user_prompt": "Problem (Grade 7, Associated Concepts: \"Draw Geometric Shapes & Unique Triangles\"):\n\nTyler claims that if two triangles each have a side length of 11 units and a side length of 8 units, and also an angle measuring 100 degrees, they must be identical to each other. Do you agree?\n\nAnswer choices:\nA. Yes || No\n\nCorrect answer: No\n\nWrite the problem-solving process: every step a student must take to get from reading this item to the correct answer, in order.",
+          "started_at": "2026-12-28T19:52:57+00:00",
+          "request": {
+            "model": "Qwen/Qwen4-35B-A3B-FP8",
+            "messages": [
+              {
+                "role": "system",
+                "content": {
+                  "name": "SYSTEM_PROMPT_V6_1_PSP",
+                  "sha256": "f68aadc3b689f96ccd2c5615ff03da46ed9e51a5dff2bf3e51711700ddd78341"
+                }
+              },
+              {
+                "role": "user",
+                "content": "Problem (Grade 7, Associated Concepts: \"Draw Geometric Shapes & Unique Triangles\"):\n\nTyler claims that if two triangles each have a side length of 11 units and a side length of 8 units, and also an angle measuring 100 degrees, they must be identical to each other. Do you agree?\n\nAnswer choices:\nA. Yes || No\n\nCorrect answer: No\n\nWrite the problem-solving process: every step a student must take to get from reading this item to the correct answer, in order."
+              }
+            ],
+            "max_completion_tokens": 32768,
+            "temperature": 1.0,
+            "extra_body": {
+              "chat_template_kwargs": {
+                "reasoning_effort": "high"
+              },
+              "top_k": 20,
+              "top_p": 0.95,
+              "min_p": 0.0
+            }
+          },
+          "response_text": "{\n  \"1\": \"Understand what Tyler is claiming: every triangle that has one side of 11 units, one side of 8 units, and one angle of 100° must be the same triangle (congruent) as any other such triangle.\",\n  \"2\": \"Recall the key idea: two figures are forced to be identical only when the given information pins down a *unique* triangle. If a 100° angle can be placed in *different positions* relative to the sides of length 11 and 8, more than one different triangle can satisfy the description.\",\n  \"3\": \"Draw the first triangle: put the 100° angle *between* the two known sides, so that one ray of the angle is the side of length 11 and the other ray is the side of length 8 (an \\\"included angle\\\" triangle). Sketch it with the 11 side and 8 side opening from the 100° vertex.\",\n  \"4\": \"Draw a second triangle where the 100° angle is *not* between the two known sides: let the 100° angle be formed by the side of length 11 and a third, unknown side, so the side of length 8 lies somewhere else in the triangle (opposite the 100° angle).\",\n  \"5\": \"Check that the second drawing really is a triangle: the 100° angle must be the largest angle, and it must be opposite the longest side. Here 100° is opposite the side of length 11, and 11 > 8, so such a triangle can be drawn (its remaining angles come out to about 46° and 34°, and its third side is only about 4.6 units).\",\n  \"6\": \"Compare the two drawings: Triangle 1 has sides 11, 8, and a third side of about 14.7 units (the 100° angle is between the 11 and the 8); Triangle 2 has sides 11, 8, and a third side of about 4.6 units (the 100° angle is between the 11 and that short side).\",\n  \"7\": \"Both triangles contain a side of 11, a side of 8, and a 100° angle, yet their shapes and third sides are clearly different — they are not identical to each other.\",\n  \"8\": \"Since a single counterexample shows the claim can fail, Tyler's statement is false. The answer is B. No.\",\n  \"9\": \"Conclusion to state: having two matching side lengths and one matching angle does not guarantee congruent triangles unless the angle is in the same position relative to those sides in both triangles.\"\n}",
+          "reasoning_text": "We need to explain that two triangles with two sides 11 and 8 and a 100° angle need not be congruent, because the 100° angle may be in different positions relative to the sides (e.g., included between the two sides in one triangle, but adjacent to only one side in another).\n\nActually let's think: In one triangle, the 100° angle is between the sides 11 and 8 (SAS) → unique triangle. In another triangle, the 100° angle is between the side 11 and an unknown third side, and 8 is... hmm, need to consider whether such a triangle exists.\n\nCase 1: 100° between 11 and 8 (included angle). Third side = √(121+64 - 2·11·8·cos100°) ≈ √(185 + 176·0.1736) ≈ √(185+30.6)=√215.6 ≈ 14.7.\n\nCase 2: 100° is adjacent to side 8 and the unknown side, with 11 opposite the 100° angle. Then by law of sines: sin(angle opposite 8)/8 = sin100°/11 → sin = 8·0.9848/11 = 0.7162 → angle ≈ 45.7°. That works — a valid triangle with sides 11, 8, and third side. So indeed the 100° angle is not between them; the two triangles differ. So answer: No.\n\nFor grade 7, explain conceptually: two triangles can have the same two side lengths and same angle measure but arrange them differently (angle between the two sides in one, angle not between them in the other), so they are not necessarily identical. A counterexample suffices.\n\nLet's produce steps:\n\n1. Identify what Tyler is claiming: any two triangles with sides 11 and 8 and a 100° angle must be congruent/identical.\n2. Recall: to conclude triangles are identical (congruent), the given parts must determine a unique triangle — e.g., the angle must be in the same relative position in both triangles.\n3. Draw triangle 1: put the 100° angle between the sides of length 11 and 8 (included angle). Draw it.\n4. Draw triangle 2: place the 100° angle so it is between the side 11 and a third unknown side, with the side of length 8 not touching the 100° angle (so 8 is opposite... hmm careful). Let's define: In triangle 2, the 100° angle is formed by side 11 and the third side, and side 8 is the side opposite the 100° angle.\n5. Check that triangle 2 is possible: since 11 > 8, the side opposite the 100° angle (largest angle) can be the longer side — yes possible. The third angle works out ~45.7°, third angle ~34.3°, third side ~ ... compute: third side = 8 sin34.3/sin100 ≈ 8·0.5636/0.9848 ≈ 4.58. So triangle 2 has sides 11, 8, ~4.6.\n6. Compare: triangle 1 has sides 11, 8, ~14.7; triangle 2 has 11, 8, ~4.6. Both have an 11 side, an 8 side, and a 100° angle, but they are different shapes — not identical.\n7. Since one counterexample exists, Tyler's claim is false. Answer: B (No).\n\nGrade 7 level: maybe avoid law of sines. Instead simply describe drawing: In the second triangle the 100° angle is at a vertex where the sides meeting are 11 and a shorter side; the 8 side is elsewhere. Show that the third sides differ so shapes differ. Keep it descriptive, perhaps mention that a drawing can show them different.\n\nI'll keep computations light, describing that we can draw both.\n\nLet me write steps without heavy trig but note that measurements differ.\n\nI'll produce ~7-8 steps.",
+          "raw_response": {
+            "id": "chatcmpl-80ab9a756da23f31",
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "content": "{\n  \"1\": \"Understand what Tyler is claiming: every triangle that has one side of 11 units, one side of 8 units, and one angle of 100° must be the same triangle (congruent) as any other such triangle.\",\n  \"2\": \"Recall the key idea: two figures are forced to be identical only when the given information pins down a *unique* triangle. If a 100° angle can be placed in *different positions* relative to the sides of length 11 and 8, more than one different triangle can satisfy the description.\",\n  \"3\": \"Draw the first triangle: put the 100° angle *between* the two known sides, so that one ray of the angle is the side of length 11 and the other ray is the side of length 8 (an \\\"included angle\\\" triangle). Sketch it with the 11 side and 8 side opening from the 100° vertex.\",\n  \"4\": \"Draw a second triangle where the 100° angle is *not* between the two known sides: let the 100° angle be formed by the side of length 11 and a third, unknown side, so the side of length 8 lies somewhere else in the triangle (opposite the 100° angle).\",\n  \"5\": \"Check that the second drawing really is a triangle: the 100° angle must be the largest angle, and it must be opposite the longest side. Here 100° is opposite the side of length 11, and 11 > 8, so such a triangle can be drawn (its remaining angles come out to about 46° and 34°, and its third side is only about 4.6 units).\",\n  \"6\": \"Compare the two drawings: Triangle 1 has sides 11, 8, and a third side of about 14.7 units (the 100° angle is between the 11 and the 8); Triangle 2 has sides 11, 8, and a third side of about 4.6 units (the 100° angle is between the 11 and that short side).\",\n  \"7\": \"Both triangles contain a side of 11, a side of 8, and a 100° angle, yet their shapes and third sides are clearly different — they are not identical to each other.\",\n  \"8\": \"Since a single counterexample shows the claim can fail, Tyler's statement is false. The answer is B. No.\",\n  \"9\": \"Conclusion to state: having two matching side lengths and one matching angle does not guarantee congruent triangles unless the angle is in the same position relative to those sides in both triangles.\"\n}",
+                  "refusal": null,
+                  "role": "assistant",
+                  "annotations": null,
+                  "audio": null,
+                  "function_call": null,
+                  "tool_calls": null,
+                  "reasoning": "We need to explain that two triangles with two sides 11 and 8 and a 100° angle need not be congruent, because the 100° angle may be in different positions relative to the sides (e.g., included between the two sides in one triangle, but adjacent to only one side in another).\n\nActually let's think: In one triangle, the 100° angle is between the sides 11 and 8 (SAS) → unique triangle. In another triangle, the 100° angle is between the side 11 and an unknown third side, and 8 is... hmm, need to consider whether such a triangle exists.\n\nCase 1: 100° between 11 and 8 (included angle). Third side = √(121+64 - 2·11·8·cos100°) ≈ √(185 + 176·0.1736) ≈ √(185+30.6)=√215.6 ≈ 14.7.\n\nCase 2: 100° is adjacent to side 8 and the unknown side, with 11 opposite the 100° angle. Then by law of sines: sin(angle opposite 8)/8 = sin100°/11 → sin = 8·0.9848/11 = 0.7162 → angle ≈ 45.7°. That works — a valid triangle with sides 11, 8, and third side. So indeed the 100° angle is not between them; the two triangles differ. So answer: No.\n\nFor grade 7, explain conceptually: two triangles can have the same two side lengths and same angle measure but arrange them differently (angle between the two sides in one, angle not between them in the other), so they are not necessarily identical. A counterexample suffices.\n\nLet's produce steps:\n\n1. Identify what Tyler is claiming: any two triangles with sides 11 and 8 and a 100° angle must be congruent/identical.\n2. Recall: to conclude triangles are identical (congruent), the given parts must determine a unique triangle — e.g., the angle must be in the same relative position in both triangles.\n3. Draw triangle 1: put the 100° angle between the sides of length 11 and 8 (included angle). Draw it.\n4. Draw triangle 2: place the 100° angle so it is between the side 11 and a third unknown side, with the side of length 8 not touching the 100° angle (so 8 is opposite... hmm careful). Let's define: In triangle 2, the 100° angle is formed by side 11 and the third side, and side 8 is the side opposite the 100° angle.\n5. Check that triangle 2 is possible: since 11 > 8, the side opposite the 100° angle (largest angle) can be the longer side — yes possible. The third angle works out ~45.7°, third angle ~34.3°, third side ~ ... compute: third side = 8 sin34.3/sin100 ≈ 8·0.5636/0.9848 ≈ 4.58. So triangle 2 has sides 11, 8, ~4.6.\n6. Compare: triangle 1 has sides 11, 8, ~14.7; triangle 2 has 11, 8, ~4.6. Both have an 11 side, an 8 side, and a 100° angle, but they are different shapes — not identical.\n7. Since one counterexample exists, Tyler's claim is false. Answer: B (No).\n\nGrade 7 level: maybe avoid law of sines. Instead simply describe drawing: In the second triangle the 100° angle is at a vertex where the sides meeting are 11 and a shorter side; the 8 side is elsewhere. Show that the third sides differ so shapes differ. Keep it descriptive, perhaps mention that a drawing can show them different.\n\nI'll keep computations light, describing that we can draw both.\n\nLet me write steps without heavy trig but note that measurements differ.\n\nI'll produce ~7-8 steps."
+                },
+                "stop_reason": null,
+                "token_ids": null,
+                "routed_experts": null,
+                "weight_versions": null
+              }
+            ],
+            "created": 1798487577,
+            "model": "Qwen/Qwen4-35B-A3B-FP8",
+            "object": "chat.completion",
+            "metadata": null,
+            "moderation": null,
+            "service_tier": null,
+            "system_fingerprint": "vllm-0.35.0rc1.dev844+g46d586a3f-c7440e70",
+            "usage": {
+              "completion_tokens": 1586,
+              "prompt_tokens": 903,
+              "total_tokens": 2489,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": null,
+                "audio_tokens": null,
+                "reasoning_tokens": 975,
+                "rejected_prediction_tokens": null,
+                "text_tokens": null
+              },
+              "prompt_tokens_details": null
+            },
+            "prompt_logprobs": null,
+            "prompt_token_ids": null,
+            "prompt_text": null,
+            "kv_transfer_params": null,
+            "ec_transfer_params": null,
+            "metrics": null
+          },
+          "usage": {
+            "completion_tokens": 1586,
+            "prompt_tokens": 903,
+            "total_tokens": 2489,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": null,
+              "audio_tokens": null,
+              "reasoning_tokens": 975,
+              "rejected_prediction_tokens": null,
+              "text_tokens": null
+            },
+            "prompt_tokens_details": null
+          },
+          "stop_reason": "stop",
+          "served_model": "Qwen/Qwen4-35B-A3B-FP8",
+          "finished_at": "2026-12-28T19:53:38+00:00"
+        },
+        "failure_kind": null,
+        "failure_reason": null,
+        "parsed": {
+          "1": "Understand what Tyler is claiming: every triangle that has one side of 11 units, one side of 8 units, and one angle of 100° must be the same triangle (congruent) as any other such triangle.",
+          "2": "Recall the key idea: two figures are forced to be identical only when the given information pins down a *unique* triangle. If a 100° angle can be placed in *different positions* relative to the sides of length 11 and 8, more than one different triangle can satisfy the description.",
+          "3": "Draw the first triangle: put the 100° angle *between* the two known sides, so that one ray of the angle is the side of length 11 and the other ray is the side of length 8 (an \"included angle\" triangle). Sketch it with the 11 side and 8 side opening from the 100° vertex.",
+          "4": "Draw a second triangle where the 100° angle is *not* between the two known sides: let the 100° angle be formed by the side of length 11 and a third, unknown side, so the side of length 8 lies somewhere else in the triangle (opposite the 100° angle).",
+          "5": "Check that the second drawing really is a triangle: the 100° angle must be the largest angle, and it must be opposite the longest side. Here 100° is opposite the side of length 11, and 11 > 8, so such a triangle can be drawn (its remaining angles come out to about 46° and 34°, and its third side is only about 4.6 units).",
+          "6": "Compare the two drawings: Triangle 1 has sides 11, 8, and a third side of about 14.7 units (the 100° angle is between the 11 and the 8); Triangle 2 has sides 11, 8, and a third side of about 4.6 units (the 100° angle is between the 11 and that short side).",
+          "7": "Both triangles contain a side of 11, a side of 8, and a 100° angle, yet their shapes and third sides are clearly different — they are not identical to each other.",
+          "8": "Since a single counterexample shows the claim can fail, Tyler's statement is false. The answer is B. No.",
+          "9": "Conclusion to state: having two matching side lengths and one matching angle does not guarantee congruent triangles unless the angle is in the same position relative to those sides in both triangles."
+        },
+        "json_extraction": "exact"
+      }
+    ],
+    "final": {
+      "status": "ok",
+      "attempt": 1,
+      "answer": "{\n  \"1\": \"Understand what Tyler is claiming: every triangle that has one side of 11 units, one side of 8 units, and one angle of 100° must be the same triangle (congruent) as any other such triangle.\",\n  \"2\": \"Recall the key idea: two figures are forced to be identical only when the given information pins down a *unique* triangle. If a 100° angle can be placed in *different positions* relative to the sides of length 11 and 8, more than one different triangle can satisfy the description.\",\n  \"3\": \"Draw the first triangle: put the 100° angle *between* the two known sides, so that one ray of the angle is the side of length 11 and the other ray is the side of length 8 (an \\\"included angle\\\" triangle). Sketch it with the 11 side and 8 side opening from the 100° vertex.\",\n  \"4\": \"Draw a second triangle where the 100° angle is *not* between the two known sides: let the 100° angle be formed by the side of length 11 and a third, unknown side, so the side of length 8 lies somewhere else in the triangle (opposite the 100° angle).\",\n  \"5\": \"Check that the second drawing really is a triangle: the 100° angle must be the largest angle, and it must be opposite the longest side. Here 100° is opposite the side of length 11, and 11 > 8, so such a triangle can be drawn (its remaining angles come out to about 46° and 34°, and its third side is only about 4.6 units).\",\n  \"6\": \"Compare the two drawings: Triangle 1 has sides 11, 8, and a third side of about 14.7 units (the 100° angle is between the 11 and the 8); Triangle 2 has sides 11, 8, and a third side of about 4.6 units (the 100° angle is between the 11 and that short side).\",\n  \"7\": \"Both triangles contain a side of 11, a side of 8, and a 100° angle, yet their shapes and third sides are clearly different — they are not identical to each other.\",\n  \"8\": \"Since a single counterexample shows the claim can fail, Tyler's statement is false. The answer is B. No.\",\n  \"9\": \"Conclusion to state: having two matching side lengths and one matching angle does not guarantee congruent triangles unless the angle is in the same position relative to those sides in both triangles.\"\n}",
+      "answer_json": {
+        "1": "Understand what Tyler is claiming: every triangle that has one side of 11 units, one side of 8 units, and one angle of 100° must be the same triangle (congruent) as any other such triangle.",
+        "2": "Recall the key idea: two figures are forced to be identical only when the given information pins down a *unique* triangle. If a 100° angle can be placed in *different positions* relative to the sides of length 11 and 8, more than one different triangle can satisfy the description.",
+        "3": "Draw the first triangle: put the 100° angle *between* the two known sides, so that one ray of the angle is the side of length 11 and the other ray is the side of length 8 (an \"included angle\" triangle). Sketch it with the 11 side and 8 side opening from the 100° vertex.",
+        "4": "Draw a second triangle where the 100° angle is *not* between the two known sides: let the 100° angle be formed by the side of length 11 and a third, unknown side, so the side of length 8 lies somewhere else in the triangle (opposite the 100° angle).",
+        "5": "Check that the second drawing really is a triangle: the 100° angle must be the largest angle, and it must be opposite the longest side. Here 100° is opposite the side of length 11, and 11 > 8, so such a triangle can be drawn (its remaining angles come out to about 46° and 34°, and its third side is only about 4.6 units).",
+        "6": "Compare the two drawings: Triangle 1 has sides 11, 8, and a third side of about 14.7 units (the 100° angle is between the 11 and the 8); Triangle 2 has sides 11, 8, and a third side of about 4.6 units (the 100° angle is between the 11 and that short side).",
+        "7": "Both triangles contain a side of 11, a side of 8, and a 100° angle, yet their shapes and third sides are clearly different — they are not identical to each other.",
+        "8": "Since a single counterexample shows the claim can fail, Tyler's statement is false. The answer is B. No.",
+        "9": "Conclusion to state: having two matching side lengths and one matching angle does not guarantee congruent triangles unless the angle is in the same position relative to those sides in both triangles."
+      },
+      "checked": {
+        "steps": [
+          {
+            "step": 1,
+            "text": "Understand what Tyler is claiming: every triangle that has one side of 11 units, one side of 8 units, and one angle of 100° must be the same triangle (congruent) as any other such triangle."
+          },
+          {
+            "step": 2,
+            "text": "Recall the key idea: two figures are forced to be identical only when the given information pins down a *unique* triangle. If a 100° angle can be placed in *different positions* relative to the sides of length 11 and 8, more than one different triangle can satisfy the description."
+          },
+          {
+            "step": 3,
+            "text": "Draw the first triangle: put the 100° angle *between* the two known sides, so that one ray of the angle is the side of length 11 and the other ray is the side of length 8 (an \"included angle\" triangle). Sketch it with the 11 side and 8 side opening from the 100° vertex."
+          },
+          {
+            "step": 4,
+            "text": "Draw a second triangle where the 100° angle is *not* between the two known sides: let the 100° angle be formed by the side of length 11 and a third, unknown side, so the side of length 8 lies somewhere else in the triangle (opposite the 100° angle)."
+          },
+          {
+            "step": 5,
+            "text": "Check that the second drawing really is a triangle: the 100° angle must be the largest angle, and it must be opposite the longest side. Here 100° is opposite the side of length 11, and 11 > 8, so such a triangle can be drawn (its remaining angles come out to about 46° and 34°, and its third side is only about 4.6 units)."
+          },
+          {
+            "step": 6,
+            "text": "Compare the two drawings: Triangle 1 has sides 11, 8, and a third side of about 14.7 units (the 100° angle is between the 11 and the 8); Triangle 2 has sides 11, 8, and a third side of about 4.6 units (the 100° angle is between the 11 and that short side)."
+          },
+          {
+            "step": 7,
+            "text": "Both triangles contain a side of 11, a side of 8, and a 100° angle, yet their shapes and third sides are clearly different — they are not identical to each other."
+          },
+          {
+            "step": 8,
+            "text": "Since a single counterexample shows the claim can fail, Tyler's statement is false. The answer is B. No."
+          },
+          {
+            "step": 9,
+            "text": "Conclusion to state: having two matching side lengths and one matching angle does not guarantee congruent triangles unless the angle is in the same position relative to those sides in both triangles."
+          }
+        ]
+      }
+    }
+  },
+  "p2": {
+    "attempts": [],
+    "final": {
+      "status": "pending"
+    }
+  },
+  "p3": {
+    "attempts": [],
+    "final": {
+      "status": "pending"
+    }
+  },
+  "wrong": {
+    "r03028_w001": {
+      "key": "r03028_w001",
+      "rank": 1,
+      "wrong_answer": "yes",
+      "students": 227,
+      "share": 1.0,
+      "p4": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      },
+      "p5": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      }
+    }
+  },
+  "final": {
+    "status": "ok",
+    "until": 1,
+    "psp_steps": 9,
+    "wrong": {
+      "ok": 0,
+      "failed": 0,
+      "blocked": 0
+    }
+  }
+}

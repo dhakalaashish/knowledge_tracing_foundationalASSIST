@@ -1,0 +1,255 @@
+{
+  "row": 3175,
+  "problem_id": "426071",
+  "problem_text": "Is the percentage illumination of the moon's surface a linear function of the day?\n\nAnswer choices:\nA. Yes || No",
+  "problem_type": "Multiple Choice (select 1)",
+  "correct": "No",
+  "skills": [
+    {
+      "code": "8.F.B.4",
+      "name": "Use Functions to Model Relationships Between Quantities"
+    }
+  ],
+  "grade": 8,
+  "grade_code": "8.F.B.4",
+  "provider": "openai",
+  "model": "Qwen/Qwen4-35B-A3B-FP8",
+  "column_prefix": "qwen4_35b_v6_psp",
+  "generation_params": {
+    "base_url": "http://localhost:8012/v1",
+    "max_completion_tokens": 32768,
+    "temperature": 1.0,
+    "reasoning_effort": null,
+    "extra_body": {
+      "chat_template_kwargs": {
+        "reasoning_effort": "high"
+      },
+      "top_k": 20,
+      "top_p": 0.95,
+      "min_p": 0.0
+    }
+  },
+  "p1": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "call": {
+          "step": 11,
+          "system_prompt": {
+            "name": "SYSTEM_PROMPT_V6_1_PSP",
+            "sha256": "f68aadc3b689f96ccd2c5615ff03da46ed9e51a5dff2bf3e51711700ddd78341"
+          },
+          "user_prompt": "Problem (Grade 8, Associated Concepts: \"Use Functions to Model Relationships Between Quantities\"):\n\nIs the percentage illumination of the moon's surface a linear function of the day?\n\nAnswer choices:\nA. Yes || No\n\nCorrect answer: No\n\nWrite the problem-solving process: every step a student must take to get from reading this item to the correct answer, in order.",
+          "started_at": "2026-12-28T19:52:57+00:00",
+          "request": {
+            "model": "Qwen/Qwen4-35B-A3B-FP8",
+            "messages": [
+              {
+                "role": "system",
+                "content": {
+                  "name": "SYSTEM_PROMPT_V6_1_PSP",
+                  "sha256": "f68aadc3b689f96ccd2c5615ff03da46ed9e51a5dff2bf3e51711700ddd78341"
+                }
+              },
+              {
+                "role": "user",
+                "content": "Problem (Grade 8, Associated Concepts: \"Use Functions to Model Relationships Between Quantities\"):\n\nIs the percentage illumination of the moon's surface a linear function of the day?\n\nAnswer choices:\nA. Yes || No\n\nCorrect answer: No\n\nWrite the problem-solving process: every step a student must take to get from reading this item to the correct answer, in order."
+              }
+            ],
+            "max_completion_tokens": 32768,
+            "temperature": 1.0,
+            "extra_body": {
+              "chat_template_kwargs": {
+                "reasoning_effort": "high"
+              },
+              "top_k": 20,
+              "top_p": 0.95,
+              "min_p": 0.0
+            }
+          },
+          "response_text": "{\n  \"1\": \"Recall what makes a function linear: as the input increases by equal amounts, the output must change by equal amounts, i.e. the rate of change is constant and the graph is a straight line.\",\n  \"2\": \"Identify the two quantities in this problem: the input is the day, and the output is the percentage of the moon's surface that is illuminated.\",\n  \"3\": \"Look at the given table/graph of illumination percent for successive days and note the overall pattern of the output values.\",\n  \"4\": \"Find the day-to-day changes in the output, that is, subtract each percent from the next percent (for example, day 5 − day 4, day 6 − day 5, and so on).\",\n  \"5\": \"Observe that while the moon is waxing the changes are positive (the percent grows, up to about 100% at full moon), but after the full moon the changes are negative (the percent shrinks again toward 0% as the cycle ends near day 29.5).\",\n  \"6\": \"Compare those changes: they are not all the same number — they vary in size and even change sign — so the rate of change is not constant.\",\n  \"7\": \"Equivalently, picture the graph of the data points: it rises to a peak and then falls, forming a curve (a wave-like shape), not a straight line.\",\n  \"8\": \"Conclude that the percentage of illumination is not a linear function of the day.\",\n  \"9\": \"Check the answer by thinking about a linear model: a straight line would keep increasing forever, but the moon's illumination repeats the same cycle over and over, which confirms the answer is \\\"No.\\\"\"\n}",
+          "reasoning_text": "We need a step-by-step process for: \"Is the percentage illumination of the moon's surface a linear function of the day?\" Answer: No.\n\nContext: presumably there's a table of day vs percent illumination (a typical problem set about moon phases over a ~29.5 day cycle). But we don't have the table. We should write general steps: examine the data/pattern, check whether the rate of change is constant, note the moon's illumination rises and falls in a cycle (waxing then waning), so it increases then decreases — not constant rate of change — hence not linear.\n\nLet's write steps at Grade 8 level: recall linear function means constant rate of change, graph is a straight line. Check the data: values increase to 100% then decrease back toward 0 — the rate of change changes sign, so it's not constant. Also equal changes in day don't produce equal changes in percent. Also a linear function passes vertical line... rather, a graph of the data is a curve, not a line. Therefore answer No.\n\nI'll write generic steps with illustration of reasoning, e.g., check differences of consecutive percent values; since some differences are positive and some negative, not constant.\n\nSince the actual table isn't given, phrase steps in a way that works: \"Look at the table/graph of illumination percent by day.\" Steps:\n\n1. Recall definition of a linear function: constant rate of change; graph is a straight line; equal changes in input produce equal changes in output.\n2. Examine the data table/graph showing percent illuminated for successive days.\n3. Compute the change in percent from day to day (differences of consecutive values).\n4. Observe the percent increases day by day while the moon waxes (positive differences), reaches about 100% at the full moon, then decreases (negative differences) as it wanes, returning toward 0 near the end of the cycle (~29.5 days).\n5. Since differences are not all the same (they change from positive to negative and vary in size), the rate of change is not constant.\n6. Equivalently, plotting the points gives a curve (wave-like shape) rather than a straight line.\n7. Conclusion: not a linear function → answer No (choice B / \"No\").\n8. Check: a linear model would keep increasing forever, but the moon's illumination repeats a cycle, confirming No.\n\nOutput JSON.",
+          "raw_response": {
+            "id": "chatcmpl-9de2343b4fb8732d",
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "content": "{\n  \"1\": \"Recall what makes a function linear: as the input increases by equal amounts, the output must change by equal amounts, i.e. the rate of change is constant and the graph is a straight line.\",\n  \"2\": \"Identify the two quantities in this problem: the input is the day, and the output is the percentage of the moon's surface that is illuminated.\",\n  \"3\": \"Look at the given table/graph of illumination percent for successive days and note the overall pattern of the output values.\",\n  \"4\": \"Find the day-to-day changes in the output, that is, subtract each percent from the next percent (for example, day 5 − day 4, day 6 − day 5, and so on).\",\n  \"5\": \"Observe that while the moon is waxing the changes are positive (the percent grows, up to about 100% at full moon), but after the full moon the changes are negative (the percent shrinks again toward 0% as the cycle ends near day 29.5).\",\n  \"6\": \"Compare those changes: they are not all the same number — they vary in size and even change sign — so the rate of change is not constant.\",\n  \"7\": \"Equivalently, picture the graph of the data points: it rises to a peak and then falls, forming a curve (a wave-like shape), not a straight line.\",\n  \"8\": \"Conclude that the percentage of illumination is not a linear function of the day.\",\n  \"9\": \"Check the answer by thinking about a linear model: a straight line would keep increasing forever, but the moon's illumination repeats the same cycle over and over, which confirms the answer is \\\"No.\\\"\"\n}",
+                  "refusal": null,
+                  "role": "assistant",
+                  "annotations": null,
+                  "audio": null,
+                  "function_call": null,
+                  "tool_calls": null,
+                  "reasoning": "We need a step-by-step process for: \"Is the percentage illumination of the moon's surface a linear function of the day?\" Answer: No.\n\nContext: presumably there's a table of day vs percent illumination (a typical problem set about moon phases over a ~29.5 day cycle). But we don't have the table. We should write general steps: examine the data/pattern, check whether the rate of change is constant, note the moon's illumination rises and falls in a cycle (waxing then waning), so it increases then decreases — not constant rate of change — hence not linear.\n\nLet's write steps at Grade 8 level: recall linear function means constant rate of change, graph is a straight line. Check the data: values increase to 100% then decrease back toward 0 — the rate of change changes sign, so it's not constant. Also equal changes in day don't produce equal changes in percent. Also a linear function passes vertical line... rather, a graph of the data is a curve, not a line. Therefore answer No.\n\nI'll write generic steps with illustration of reasoning, e.g., check differences of consecutive percent values; since some differences are positive and some negative, not constant.\n\nSince the actual table isn't given, phrase steps in a way that works: \"Look at the table/graph of illumination percent by day.\" Steps:\n\n1. Recall definition of a linear function: constant rate of change; graph is a straight line; equal changes in input produce equal changes in output.\n2. Examine the data table/graph showing percent illuminated for successive days.\n3. Compute the change in percent from day to day (differences of consecutive values).\n4. Observe the percent increases day by day while the moon waxes (positive differences), reaches about 100% at the full moon, then decreases (negative differences) as it wanes, returning toward 0 near the end of the cycle (~29.5 days).\n5. Since differences are not all the same (they change from positive to negative and vary in size), the rate of change is not constant.\n6. Equivalently, plotting the points gives a curve (wave-like shape) rather than a straight line.\n7. Conclusion: not a linear function → answer No (choice B / \"No\").\n8. Check: a linear model would keep increasing forever, but the moon's illumination repeats a cycle, confirming No.\n\nOutput JSON."
+                },
+                "stop_reason": null,
+                "token_ids": null,
+                "routed_experts": null,
+                "weight_versions": null
+              }
+            ],
+            "created": 1798487577,
+            "model": "Qwen/Qwen4-35B-A3B-FP8",
+            "object": "chat.completion",
+            "metadata": null,
+            "moderation": null,
+            "service_tier": null,
+            "system_fingerprint": "vllm-0.35.0rc1.dev844+g46d586a3f-c7440e70",
+            "usage": {
+              "completion_tokens": 895,
+              "prompt_tokens": 871,
+              "total_tokens": 1766,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": null,
+                "audio_tokens": null,
+                "reasoning_tokens": 515,
+                "rejected_prediction_tokens": null,
+                "text_tokens": null
+              },
+              "prompt_tokens_details": null
+            },
+            "prompt_logprobs": null,
+            "prompt_token_ids": null,
+            "prompt_text": null,
+            "kv_transfer_params": null,
+            "ec_transfer_params": null,
+            "metrics": null
+          },
+          "usage": {
+            "completion_tokens": 895,
+            "prompt_tokens": 871,
+            "total_tokens": 1766,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": null,
+              "audio_tokens": null,
+              "reasoning_tokens": 515,
+              "rejected_prediction_tokens": null,
+              "text_tokens": null
+            },
+            "prompt_tokens_details": null
+          },
+          "stop_reason": "stop",
+          "served_model": "Qwen/Qwen4-35B-A3B-FP8",
+          "finished_at": "2026-12-28T19:53:28+00:00"
+        },
+        "failure_kind": null,
+        "failure_reason": null,
+        "parsed": {
+          "1": "Recall what makes a function linear: as the input increases by equal amounts, the output must change by equal amounts, i.e. the rate of change is constant and the graph is a straight line.",
+          "2": "Identify the two quantities in this problem: the input is the day, and the output is the percentage of the moon's surface that is illuminated.",
+          "3": "Look at the given table/graph of illumination percent for successive days and note the overall pattern of the output values.",
+          "4": "Find the day-to-day changes in the output, that is, subtract each percent from the next percent (for example, day 5 − day 4, day 6 − day 5, and so on).",
+          "5": "Observe that while the moon is waxing the changes are positive (the percent grows, up to about 100% at full moon), but after the full moon the changes are negative (the percent shrinks again toward 0% as the cycle ends near day 29.5).",
+          "6": "Compare those changes: they are not all the same number — they vary in size and even change sign — so the rate of change is not constant.",
+          "7": "Equivalently, picture the graph of the data points: it rises to a peak and then falls, forming a curve (a wave-like shape), not a straight line.",
+          "8": "Conclude that the percentage of illumination is not a linear function of the day.",
+          "9": "Check the answer by thinking about a linear model: a straight line would keep increasing forever, but the moon's illumination repeats the same cycle over and over, which confirms the answer is \"No.\""
+        },
+        "json_extraction": "exact"
+      }
+    ],
+    "final": {
+      "status": "ok",
+      "attempt": 1,
+      "answer": "{\n  \"1\": \"Recall what makes a function linear: as the input increases by equal amounts, the output must change by equal amounts, i.e. the rate of change is constant and the graph is a straight line.\",\n  \"2\": \"Identify the two quantities in this problem: the input is the day, and the output is the percentage of the moon's surface that is illuminated.\",\n  \"3\": \"Look at the given table/graph of illumination percent for successive days and note the overall pattern of the output values.\",\n  \"4\": \"Find the day-to-day changes in the output, that is, subtract each percent from the next percent (for example, day 5 − day 4, day 6 − day 5, and so on).\",\n  \"5\": \"Observe that while the moon is waxing the changes are positive (the percent grows, up to about 100% at full moon), but after the full moon the changes are negative (the percent shrinks again toward 0% as the cycle ends near day 29.5).\",\n  \"6\": \"Compare those changes: they are not all the same number — they vary in size and even change sign — so the rate of change is not constant.\",\n  \"7\": \"Equivalently, picture the graph of the data points: it rises to a peak and then falls, forming a curve (a wave-like shape), not a straight line.\",\n  \"8\": \"Conclude that the percentage of illumination is not a linear function of the day.\",\n  \"9\": \"Check the answer by thinking about a linear model: a straight line would keep increasing forever, but the moon's illumination repeats the same cycle over and over, which confirms the answer is \\\"No.\\\"\"\n}",
+      "answer_json": {
+        "1": "Recall what makes a function linear: as the input increases by equal amounts, the output must change by equal amounts, i.e. the rate of change is constant and the graph is a straight line.",
+        "2": "Identify the two quantities in this problem: the input is the day, and the output is the percentage of the moon's surface that is illuminated.",
+        "3": "Look at the given table/graph of illumination percent for successive days and note the overall pattern of the output values.",
+        "4": "Find the day-to-day changes in the output, that is, subtract each percent from the next percent (for example, day 5 − day 4, day 6 − day 5, and so on).",
+        "5": "Observe that while the moon is waxing the changes are positive (the percent grows, up to about 100% at full moon), but after the full moon the changes are negative (the percent shrinks again toward 0% as the cycle ends near day 29.5).",
+        "6": "Compare those changes: they are not all the same number — they vary in size and even change sign — so the rate of change is not constant.",
+        "7": "Equivalently, picture the graph of the data points: it rises to a peak and then falls, forming a curve (a wave-like shape), not a straight line.",
+        "8": "Conclude that the percentage of illumination is not a linear function of the day.",
+        "9": "Check the answer by thinking about a linear model: a straight line would keep increasing forever, but the moon's illumination repeats the same cycle over and over, which confirms the answer is \"No.\""
+      },
+      "checked": {
+        "steps": [
+          {
+            "step": 1,
+            "text": "Recall what makes a function linear: as the input increases by equal amounts, the output must change by equal amounts, i.e. the rate of change is constant and the graph is a straight line."
+          },
+          {
+            "step": 2,
+            "text": "Identify the two quantities in this problem: the input is the day, and the output is the percentage of the moon's surface that is illuminated."
+          },
+          {
+            "step": 3,
+            "text": "Look at the given table/graph of illumination percent for successive days and note the overall pattern of the output values."
+          },
+          {
+            "step": 4,
+            "text": "Find the day-to-day changes in the output, that is, subtract each percent from the next percent (for example, day 5 − day 4, day 6 − day 5, and so on)."
+          },
+          {
+            "step": 5,
+            "text": "Observe that while the moon is waxing the changes are positive (the percent grows, up to about 100% at full moon), but after the full moon the changes are negative (the percent shrinks again toward 0% as the cycle ends near day 29.5)."
+          },
+          {
+            "step": 6,
+            "text": "Compare those changes: they are not all the same number — they vary in size and even change sign — so the rate of change is not constant."
+          },
+          {
+            "step": 7,
+            "text": "Equivalently, picture the graph of the data points: it rises to a peak and then falls, forming a curve (a wave-like shape), not a straight line."
+          },
+          {
+            "step": 8,
+            "text": "Conclude that the percentage of illumination is not a linear function of the day."
+          },
+          {
+            "step": 9,
+            "text": "Check the answer by thinking about a linear model: a straight line would keep increasing forever, but the moon's illumination repeats the same cycle over and over, which confirms the answer is \"No.\""
+          }
+        ]
+      }
+    }
+  },
+  "p2": {
+    "attempts": [],
+    "final": {
+      "status": "pending"
+    }
+  },
+  "p3": {
+    "attempts": [],
+    "final": {
+      "status": "pending"
+    }
+  },
+  "wrong": {
+    "r03175_w001": {
+      "key": "r03175_w001",
+      "rank": 1,
+      "wrong_answer": "yes",
+      "students": 172,
+      "share": 1.0,
+      "p4": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      },
+      "p5": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      }
+    }
+  },
+  "final": {
+    "status": "ok",
+    "until": 1,
+    "psp_steps": 9,
+    "wrong": {
+      "ok": 0,
+      "failed": 0,
+      "blocked": 0
+    }
+  }
+}

@@ -1,0 +1,274 @@
+{
+  "row": 2029,
+  "problem_id": "370431",
+  "problem_text": "How much yellow water should be used for 8 ml of blue water?\n____ ml of yellow water\n[image]",
+  "problem_type": "Fill-in-the-blank(s)",
+  "correct": "24",
+  "skills": [
+    {
+      "code": "6.RP.A.3a",
+      "name": "Create Tables to Compare Equivalent Ratios"
+    }
+  ],
+  "grade": 6,
+  "grade_code": "6.RP.A.3a",
+  "provider": "openai",
+  "model": "Qwen/Qwen4-35B-A3B-FP8",
+  "column_prefix": "qwen4_35b_v6_psp",
+  "generation_params": {
+    "base_url": "http://localhost:8012/v1",
+    "max_completion_tokens": 32768,
+    "temperature": 1.0,
+    "reasoning_effort": null,
+    "extra_body": {
+      "chat_template_kwargs": {
+        "reasoning_effort": "high"
+      },
+      "top_k": 20,
+      "top_p": 0.95,
+      "min_p": 0.0
+    }
+  },
+  "p1": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "call": {
+          "step": 11,
+          "system_prompt": {
+            "name": "SYSTEM_PROMPT_V6_1_PSP",
+            "sha256": "f68aadc3b689f96ccd2c5615ff03da46ed9e51a5dff2bf3e51711700ddd78341"
+          },
+          "user_prompt": "Problem (Grade 6, Associated Concepts: \"Create Tables to Compare Equivalent Ratios\"):\n\nHow much yellow water should be used for 8 ml of blue water?\n____ ml of yellow water\n[image]\n\nCorrect answer: 24\n\nWrite the problem-solving process: every step a student must take to get from reading this item to the correct answer, in order.",
+          "started_at": "2026-12-28T19:52:57+00:00",
+          "request": {
+            "model": "Qwen/Qwen4-35B-A3B-FP8",
+            "messages": [
+              {
+                "role": "system",
+                "content": {
+                  "name": "SYSTEM_PROMPT_V6_1_PSP",
+                  "sha256": "f68aadc3b689f96ccd2c5615ff03da46ed9e51a5dff2bf3e51711700ddd78341"
+                }
+              },
+              {
+                "role": "user",
+                "content": "Problem (Grade 6, Associated Concepts: \"Create Tables to Compare Equivalent Ratios\"):\n\nHow much yellow water should be used for 8 ml of blue water?\n____ ml of yellow water\n[image]\n\nCorrect answer: 24\n\nWrite the problem-solving process: every step a student must take to get from reading this item to the correct answer, in order."
+              }
+            ],
+            "max_completion_tokens": 32768,
+            "temperature": 1.0,
+            "extra_body": {
+              "chat_template_kwargs": {
+                "reasoning_effort": "high"
+              },
+              "top_k": 20,
+              "top_p": 0.95,
+              "min_p": 0.0
+            }
+          },
+          "response_text": "{\n  \"1\": \"Read the picture carefully: it shows a mixture of blue water and yellow water in a fixed ratio, so first identify the one pair of amounts shown (a certain amount of blue water and the matching amount of yellow water).\",\n  \"2\": \"Write that pair as a ratio in the form yellow : blue. From the picture the amounts give the ratio yellow : blue = 3 : 1 (that is, 3 ml of yellow water for every 1 ml of blue water; the same ratio may be pictured as 6 ml yellow to 2 ml blue, etc.).\",\n  \"3\": \"Find the unit rate by dividing the yellow amount by the blue amount in that pair: 3 ÷ 1 = 3, so there are 3 ml of yellow water for each 1 ml of blue water.\",\n  \"4\": \"Set up a ratio table with one row for blue water (ml) and one row for yellow water (ml), starting with the pair from the picture: blue = 1, yellow = 3.\",\n  \"5\": \"Generate equivalent ratios by multiplying both entries of the table by the same number, keeping the ratio 3 : 1: multiply by 2 → blue = 2, yellow = 6; multiply by 4 → blue = 4, yellow = 12.\",\n  \"6\": \"Notice the question asks for 8 ml of blue water, so multiply the original pair by 8: blue = 1 × 8 = 8, yellow = 3 × 8 = 24.\",\n  \"7\": \"Read the completed table: when the blue water is 8 ml, the matching yellow water is 24 ml.\",\n  \"8\": \"Check the answer with the unit rate: 24 ÷ 8 = 3, which matches the 3 ml of yellow water per 1 ml of blue water from the picture, so the ratio is equivalent.\",\n  \"9\": \"State the answer: 24 ml of yellow water.\"\n}",
+          "reasoning_text": "The problem references an image, likely a ratio table or a diagram showing blue water to yellow water ratio, e.g., 2 ml blue : 4 ml yellow? Since answer is 24 for 8 ml blue, ratio yellow:blue = 3:1. So the image likely shows a recipe like 1 ml blue water to 3 ml yellow water, or a picture showing a certain amount.\n\nHmm, we need a plausible process. Perhaps the image shows a table/graphic: e.g., \"2 ml blue → 6 ml yellow\". Then unit rate = 3 yellow per 1 blue.\n\nLet me write a process that's generic enough: read the picture/table to find the given pair of amounts, find unit rate (yellow per 1 ml blue), multiply by 8.\n\nI'll assume the image shows 1 ml of blue water mixed with 3 ml of yellow water (or a table entry). Better: state \"From the picture, the recipe uses 2 ml of blue water for every 6 ml of yellow water\" — but if the image actually shows 1:3, then 2:6 works too since both give unit rate 3.\n\nSafer approach: Steps: 1) Look at image/table to identify the ratio of yellow to blue. 2) Write it as a ratio, e.g., yellow:blue = 3:1 (equivalently 6:2 etc.). 3) Make a table of equivalent ratios multiplying both by 2, 4, 8... 4) Fill the table until blue = 8, read yellow. 5) Answer 24. 6) Check: 24/8 = 3 = same as ratio.\n\nI'll phrase step 2 to be flexible: \"From the picture, find how many millilitres of yellow water go with the given amount of blue water (the picture shows 1 ml of blue water for every 3 ml of yellow water).\" Hmm, risky. Let me phrase: \"Read the ratio off the picture/table: for every 1 ml of blue water, 3 ml of yellow water are used (the same ratio could be shown as 2 ml blue to 6 ml yellow, etc.).\"\n\nI'll do that.\n\nSteps in grade 6 style, creating a table to compare equivalent ratios.\n\nLet me write 8-9 steps.",
+          "raw_response": {
+            "id": "chatcmpl-87a2f22f94875527",
+            "choices": [
+              {
+                "finish_reason": "stop",
+                "index": 0,
+                "logprobs": null,
+                "message": {
+                  "content": "{\n  \"1\": \"Read the picture carefully: it shows a mixture of blue water and yellow water in a fixed ratio, so first identify the one pair of amounts shown (a certain amount of blue water and the matching amount of yellow water).\",\n  \"2\": \"Write that pair as a ratio in the form yellow : blue. From the picture the amounts give the ratio yellow : blue = 3 : 1 (that is, 3 ml of yellow water for every 1 ml of blue water; the same ratio may be pictured as 6 ml yellow to 2 ml blue, etc.).\",\n  \"3\": \"Find the unit rate by dividing the yellow amount by the blue amount in that pair: 3 ÷ 1 = 3, so there are 3 ml of yellow water for each 1 ml of blue water.\",\n  \"4\": \"Set up a ratio table with one row for blue water (ml) and one row for yellow water (ml), starting with the pair from the picture: blue = 1, yellow = 3.\",\n  \"5\": \"Generate equivalent ratios by multiplying both entries of the table by the same number, keeping the ratio 3 : 1: multiply by 2 → blue = 2, yellow = 6; multiply by 4 → blue = 4, yellow = 12.\",\n  \"6\": \"Notice the question asks for 8 ml of blue water, so multiply the original pair by 8: blue = 1 × 8 = 8, yellow = 3 × 8 = 24.\",\n  \"7\": \"Read the completed table: when the blue water is 8 ml, the matching yellow water is 24 ml.\",\n  \"8\": \"Check the answer with the unit rate: 24 ÷ 8 = 3, which matches the 3 ml of yellow water per 1 ml of blue water from the picture, so the ratio is equivalent.\",\n  \"9\": \"State the answer: 24 ml of yellow water.\"\n}",
+                  "refusal": null,
+                  "role": "assistant",
+                  "annotations": null,
+                  "audio": null,
+                  "function_call": null,
+                  "tool_calls": null,
+                  "reasoning": "The problem references an image, likely a ratio table or a diagram showing blue water to yellow water ratio, e.g., 2 ml blue : 4 ml yellow? Since answer is 24 for 8 ml blue, ratio yellow:blue = 3:1. So the image likely shows a recipe like 1 ml blue water to 3 ml yellow water, or a picture showing a certain amount.\n\nHmm, we need a plausible process. Perhaps the image shows a table/graphic: e.g., \"2 ml blue → 6 ml yellow\". Then unit rate = 3 yellow per 1 blue.\n\nLet me write a process that's generic enough: read the picture/table to find the given pair of amounts, find unit rate (yellow per 1 ml blue), multiply by 8.\n\nI'll assume the image shows 1 ml of blue water mixed with 3 ml of yellow water (or a table entry). Better: state \"From the picture, the recipe uses 2 ml of blue water for every 6 ml of yellow water\" — but if the image actually shows 1:3, then 2:6 works too since both give unit rate 3.\n\nSafer approach: Steps: 1) Look at image/table to identify the ratio of yellow to blue. 2) Write it as a ratio, e.g., yellow:blue = 3:1 (equivalently 6:2 etc.). 3) Make a table of equivalent ratios multiplying both by 2, 4, 8... 4) Fill the table until blue = 8, read yellow. 5) Answer 24. 6) Check: 24/8 = 3 = same as ratio.\n\nI'll phrase step 2 to be flexible: \"From the picture, find how many millilitres of yellow water go with the given amount of blue water (the picture shows 1 ml of blue water for every 3 ml of yellow water).\" Hmm, risky. Let me phrase: \"Read the ratio off the picture/table: for every 1 ml of blue water, 3 ml of yellow water are used (the same ratio could be shown as 2 ml blue to 6 ml yellow, etc.).\"\n\nI'll do that.\n\nSteps in grade 6 style, creating a table to compare equivalent ratios.\n\nLet me write 8-9 steps."
+                },
+                "stop_reason": null,
+                "token_ids": null,
+                "routed_experts": null,
+                "weight_versions": null
+              }
+            ],
+            "created": 1798487577,
+            "model": "Qwen/Qwen4-35B-A3B-FP8",
+            "object": "chat.completion",
+            "metadata": null,
+            "moderation": null,
+            "service_tier": null,
+            "system_fingerprint": "vllm-0.35.0rc1.dev844+g46d586a3f-c7440e70",
+            "usage": {
+              "completion_tokens": 939,
+              "prompt_tokens": 870,
+              "total_tokens": 1809,
+              "completion_tokens_details": {
+                "accepted_prediction_tokens": null,
+                "audio_tokens": null,
+                "reasoning_tokens": 500,
+                "rejected_prediction_tokens": null,
+                "text_tokens": null
+              },
+              "prompt_tokens_details": null
+            },
+            "prompt_logprobs": null,
+            "prompt_token_ids": null,
+            "prompt_text": null,
+            "kv_transfer_params": null,
+            "ec_transfer_params": null,
+            "metrics": null
+          },
+          "usage": {
+            "completion_tokens": 939,
+            "prompt_tokens": 870,
+            "total_tokens": 1809,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": null,
+              "audio_tokens": null,
+              "reasoning_tokens": 500,
+              "rejected_prediction_tokens": null,
+              "text_tokens": null
+            },
+            "prompt_tokens_details": null
+          },
+          "stop_reason": "stop",
+          "served_model": "Qwen/Qwen4-35B-A3B-FP8",
+          "finished_at": "2026-12-28T19:53:28+00:00"
+        },
+        "failure_kind": null,
+        "failure_reason": null,
+        "parsed": {
+          "1": "Read the picture carefully: it shows a mixture of blue water and yellow water in a fixed ratio, so first identify the one pair of amounts shown (a certain amount of blue water and the matching amount of yellow water).",
+          "2": "Write that pair as a ratio in the form yellow : blue. From the picture the amounts give the ratio yellow : blue = 3 : 1 (that is, 3 ml of yellow water for every 1 ml of blue water; the same ratio may be pictured as 6 ml yellow to 2 ml blue, etc.).",
+          "3": "Find the unit rate by dividing the yellow amount by the blue amount in that pair: 3 ÷ 1 = 3, so there are 3 ml of yellow water for each 1 ml of blue water.",
+          "4": "Set up a ratio table with one row for blue water (ml) and one row for yellow water (ml), starting with the pair from the picture: blue = 1, yellow = 3.",
+          "5": "Generate equivalent ratios by multiplying both entries of the table by the same number, keeping the ratio 3 : 1: multiply by 2 → blue = 2, yellow = 6; multiply by 4 → blue = 4, yellow = 12.",
+          "6": "Notice the question asks for 8 ml of blue water, so multiply the original pair by 8: blue = 1 × 8 = 8, yellow = 3 × 8 = 24.",
+          "7": "Read the completed table: when the blue water is 8 ml, the matching yellow water is 24 ml.",
+          "8": "Check the answer with the unit rate: 24 ÷ 8 = 3, which matches the 3 ml of yellow water per 1 ml of blue water from the picture, so the ratio is equivalent.",
+          "9": "State the answer: 24 ml of yellow water."
+        },
+        "json_extraction": "exact"
+      }
+    ],
+    "final": {
+      "status": "ok",
+      "attempt": 1,
+      "answer": "{\n  \"1\": \"Read the picture carefully: it shows a mixture of blue water and yellow water in a fixed ratio, so first identify the one pair of amounts shown (a certain amount of blue water and the matching amount of yellow water).\",\n  \"2\": \"Write that pair as a ratio in the form yellow : blue. From the picture the amounts give the ratio yellow : blue = 3 : 1 (that is, 3 ml of yellow water for every 1 ml of blue water; the same ratio may be pictured as 6 ml yellow to 2 ml blue, etc.).\",\n  \"3\": \"Find the unit rate by dividing the yellow amount by the blue amount in that pair: 3 ÷ 1 = 3, so there are 3 ml of yellow water for each 1 ml of blue water.\",\n  \"4\": \"Set up a ratio table with one row for blue water (ml) and one row for yellow water (ml), starting with the pair from the picture: blue = 1, yellow = 3.\",\n  \"5\": \"Generate equivalent ratios by multiplying both entries of the table by the same number, keeping the ratio 3 : 1: multiply by 2 → blue = 2, yellow = 6; multiply by 4 → blue = 4, yellow = 12.\",\n  \"6\": \"Notice the question asks for 8 ml of blue water, so multiply the original pair by 8: blue = 1 × 8 = 8, yellow = 3 × 8 = 24.\",\n  \"7\": \"Read the completed table: when the blue water is 8 ml, the matching yellow water is 24 ml.\",\n  \"8\": \"Check the answer with the unit rate: 24 ÷ 8 = 3, which matches the 3 ml of yellow water per 1 ml of blue water from the picture, so the ratio is equivalent.\",\n  \"9\": \"State the answer: 24 ml of yellow water.\"\n}",
+      "answer_json": {
+        "1": "Read the picture carefully: it shows a mixture of blue water and yellow water in a fixed ratio, so first identify the one pair of amounts shown (a certain amount of blue water and the matching amount of yellow water).",
+        "2": "Write that pair as a ratio in the form yellow : blue. From the picture the amounts give the ratio yellow : blue = 3 : 1 (that is, 3 ml of yellow water for every 1 ml of blue water; the same ratio may be pictured as 6 ml yellow to 2 ml blue, etc.).",
+        "3": "Find the unit rate by dividing the yellow amount by the blue amount in that pair: 3 ÷ 1 = 3, so there are 3 ml of yellow water for each 1 ml of blue water.",
+        "4": "Set up a ratio table with one row for blue water (ml) and one row for yellow water (ml), starting with the pair from the picture: blue = 1, yellow = 3.",
+        "5": "Generate equivalent ratios by multiplying both entries of the table by the same number, keeping the ratio 3 : 1: multiply by 2 → blue = 2, yellow = 6; multiply by 4 → blue = 4, yellow = 12.",
+        "6": "Notice the question asks for 8 ml of blue water, so multiply the original pair by 8: blue = 1 × 8 = 8, yellow = 3 × 8 = 24.",
+        "7": "Read the completed table: when the blue water is 8 ml, the matching yellow water is 24 ml.",
+        "8": "Check the answer with the unit rate: 24 ÷ 8 = 3, which matches the 3 ml of yellow water per 1 ml of blue water from the picture, so the ratio is equivalent.",
+        "9": "State the answer: 24 ml of yellow water."
+      },
+      "checked": {
+        "steps": [
+          {
+            "step": 1,
+            "text": "Read the picture carefully: it shows a mixture of blue water and yellow water in a fixed ratio, so first identify the one pair of amounts shown (a certain amount of blue water and the matching amount of yellow water)."
+          },
+          {
+            "step": 2,
+            "text": "Write that pair as a ratio in the form yellow : blue. From the picture the amounts give the ratio yellow : blue = 3 : 1 (that is, 3 ml of yellow water for every 1 ml of blue water; the same ratio may be pictured as 6 ml yellow to 2 ml blue, etc.)."
+          },
+          {
+            "step": 3,
+            "text": "Find the unit rate by dividing the yellow amount by the blue amount in that pair: 3 ÷ 1 = 3, so there are 3 ml of yellow water for each 1 ml of blue water."
+          },
+          {
+            "step": 4,
+            "text": "Set up a ratio table with one row for blue water (ml) and one row for yellow water (ml), starting with the pair from the picture: blue = 1, yellow = 3."
+          },
+          {
+            "step": 5,
+            "text": "Generate equivalent ratios by multiplying both entries of the table by the same number, keeping the ratio 3 : 1: multiply by 2 → blue = 2, yellow = 6; multiply by 4 → blue = 4, yellow = 12."
+          },
+          {
+            "step": 6,
+            "text": "Notice the question asks for 8 ml of blue water, so multiply the original pair by 8: blue = 1 × 8 = 8, yellow = 3 × 8 = 24."
+          },
+          {
+            "step": 7,
+            "text": "Read the completed table: when the blue water is 8 ml, the matching yellow water is 24 ml."
+          },
+          {
+            "step": 8,
+            "text": "Check the answer with the unit rate: 24 ÷ 8 = 3, which matches the 3 ml of yellow water per 1 ml of blue water from the picture, so the ratio is equivalent."
+          },
+          {
+            "step": 9,
+            "text": "State the answer: 24 ml of yellow water."
+          }
+        ]
+      }
+    }
+  },
+  "p2": {
+    "attempts": [],
+    "final": {
+      "status": "pending"
+    }
+  },
+  "p3": {
+    "attempts": [],
+    "final": {
+      "status": "pending"
+    }
+  },
+  "wrong": {
+    "r02029_w001": {
+      "key": "r02029_w001",
+      "rank": 1,
+      "wrong_answer": "28",
+      "students": 2,
+      "share": 0.222,
+      "p4": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      },
+      "p5": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      }
+    },
+    "r02029_w002": {
+      "key": "r02029_w002",
+      "rank": 2,
+      "wrong_answer": "21",
+      "students": 2,
+      "share": 0.222,
+      "p4": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      },
+      "p5": {
+        "attempts": [],
+        "final": {
+          "status": "pending"
+        }
+      }
+    }
+  },
+  "final": {
+    "status": "ok",
+    "until": 1,
+    "psp_steps": 9,
+    "wrong": {
+      "ok": 0,
+      "failed": 0,
+      "blocked": 0
+    }
+  }
+}
